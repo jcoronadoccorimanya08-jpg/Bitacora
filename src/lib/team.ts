@@ -3,7 +3,7 @@
  * (números por fecha de inicio de la semana; nunca nombres de hábitos ni nada más). Si el promedio de las dos
  * llega a 80 %, la semana es victoriosa. Funciones puras, salvo leer y escribir ese registro.
  */
-import { isValidISODate, type ISODate } from './dates';
+import { addDays, isValidISODate, type ISODate } from './dates';
 import { cycleWeeks, weeklyPcts, type Days } from './engine';
 import type { Settings } from './types';
 
@@ -58,6 +58,23 @@ export function readShare(key = OTHER_KEY): WeekShare | null {
     return parseShare(localStorage.getItem(keyFor(key)));
   } catch {
     return null;
+  }
+}
+
+/** Para la tienda de Val Q (3.13): tus ⭐ por día (solo números, de los últimos 60 días). */
+export const STARS_KEY = 'bitacora.estrellas';
+
+/** Publica tus ⭐ por día. Solo escribe si algo cambió. Nunca nombres de hábitos ni disparadores. */
+export function writeStars(days: Record<ISODate, number>, today: ISODate): void {
+  try {
+    const from = addDays(today, -59);
+    const recent: Record<ISODate, number> = {};
+    for (const [d, n] of Object.entries(days)) if (d >= from && d <= today && n > 0) recent[d] = n;
+    const prev = JSON.parse(localStorage.getItem(keyFor(STARS_KEY)) ?? 'null') as { days?: unknown } | null;
+    if (prev && JSON.stringify(prev.days) === JSON.stringify(recent)) return;
+    localStorage.setItem(keyFor(STARS_KEY), JSON.stringify({ v: 1, at: new Date().toISOString(), days: recent }));
+  } catch {
+    /* sin almacenamiento: Val Q las suma cuando vuelva a haber */
   }
 }
 

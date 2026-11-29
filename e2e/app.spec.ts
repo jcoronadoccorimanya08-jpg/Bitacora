@@ -104,7 +104,8 @@ test('SOS: qué lo disparó, tu plan, respira 10 minutos y cuenta el antojo', as
   await dlg.getByRole('button', { name: /^Seguir/ }).click();
   await expect(dlg).toContainText('Tu plan');
   await expect(dlg).toContainText('salgo a caminar 10 minutos');
-  await expect(dlg).toContainText('10:00');
+  // El reloj ya corre: puede verse 10:00 o 9:5x según cuánto tarde la prueba.
+  await expect(dlg).toContainText(/10:00|9:5\d/);
   await expect(dlg).toContainText('«Dos minutos. Solo empiezo.»');
   await dlg.getByRole('button', { name: 'Cigarro' }).click();
   await expect(dlg).toContainText('«No fumo.»');

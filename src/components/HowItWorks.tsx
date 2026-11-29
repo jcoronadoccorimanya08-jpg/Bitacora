@@ -9,10 +9,9 @@ import { Icon } from './Icon';
 export const WHATS_NEW = {
   version: __APP_VERSION__,
   items: [
-    '🆘 «SOS» en vez de «Tengo un antojo»: qué lo disparó, tu plan y 10 minutos con la ola. Al final, cómo terminó.',
-    '📝 Al caer puedes escribir qué pasó. Y en Ajustes, tus planes «si pasa esto, hago esto».',
-    '🗺️ Tu mapa de disparadores ahora suma el SOS y muestra tu plan para cada uno.',
-    '🥉 El primer escalón llega a los 3 días (después, cada 7). Y ya no se muestra lo «recuperado».',
+    '⭐ Cada día limpio suma 1 estrella (y cada escalón, 3) en la tienda de premios de Val Q. Solo viaja el número, nunca tus hábitos.',
+    '🆘 «SOS»: qué lo disparó, tu plan y 10 minutos con la ola. Al caer puedes escribir qué pasó.',
+    '🥉 El primer escalón llega a los 3 días (después, cada 7).',
   ],
 };
 

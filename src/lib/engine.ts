@@ -101,6 +101,41 @@ export function streakStats(s: Settings, days: Days, today: ISODate): StreakStat
   return { run, best, misses };
 }
 
+/**
+ * Para Val Q 3.13 (solo números en este teléfono): las ⭐ de cada día. 1 por día limpio (con comodín no) y +3 el día
+ * en que tu mejor racha llega a un escalón. Sigue las mismas reglas que `streakStats`.
+ */
+export function starDays(s: Settings, days: Days, today: ISODate): Record<ISODate, number> {
+  const out: Record<ISODate, number> = {};
+  const ref = lastPlayableDay(s, today);
+  if (ref < s.startDate) return out;
+  const steps = milestones(s.cycleLength);
+  const H = s.habits.length;
+  let run = 0;
+  let best = 0;
+  let misses = 0;
+  for (const d of rangeDates(s.startDate, ref)) {
+    const n = okCount(days, d, s.habits);
+    const saved = Boolean(days[d]?.wildcard);
+    if (d === today && !saved && n < H && !hasFail(days, d, s.habits)) continue; // hoy todavía se puede completar
+    let stars = 0;
+    if (saved || (H > 0 && n === H)) {
+      run++;
+      misses = 0;
+      if (!saved) stars += 1;
+    } else {
+      misses++;
+      if (misses >= 2) run = 0;
+    }
+    if (run > best) {
+      for (const m of steps) if (best < m && run >= m) stars += 3;
+      best = run;
+    }
+    if (stars) out[d] = stars;
+  }
+  return out;
+}
+
 /** Escalones del ciclo: el primero a los 3 días y después 7, 14, … hasta cycleLength. */
 export function milestones(cycleLength: number): number[] {
   const out: number[] = FIRST_STEP < STEP && FIRST_STEP <= cycleLength ? [FIRST_STEP] : [];
