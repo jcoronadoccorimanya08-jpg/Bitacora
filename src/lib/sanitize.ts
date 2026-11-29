@@ -118,6 +118,15 @@ function sanitizeSettings(v: unknown): Settings | null {
   };
   const lb = str(v.lastBackupAt, 40);
   if (lb) s.lastBackupAt = lb;
+  if (isObj(v.plans)) {
+    const plans: Record<string, string> = {};
+    for (const [k, x] of Object.entries(v.plans).slice(0, 30)) {
+      const t = str(x, 200);
+      if (k.trim() && t) plans[k.trim().slice(0, 40)] = t;
+    }
+    // Vacío también se guarda: así se nota si una versión vieja lo borró al sincronizar.
+    s.plans = plans;
+  }
   if (isAccent(v.accent) && v.accent !== 'verde') s.accent = v.accent;
   if (isTextSize(v.textSize) && v.textSize !== 'normal') s.textSize = v.textSize;
   return s;
@@ -168,6 +177,14 @@ export function sanitizeState(raw: unknown): AppState | null {
       if (rec.party === true) day.party = true;
       if (rec.wildcard === true) day.wildcard = true;
       if (typeof rec.mood === 'number' && Number.isInteger(rec.mood) && rec.mood >= 1 && rec.mood <= 5) day.mood = rec.mood as Mood;
+      if (isObj(rec.notes)) {
+        const notes: Record<string, string> = {};
+        for (const [k, x] of Object.entries(rec.notes).slice(0, 12)) {
+          const t = str(x, 500);
+          if (t) notes[k.slice(0, 40)] = t;
+        }
+        if (Object.keys(notes).length) day.notes = notes;
+      }
       const u = str(rec.updatedAt, 40);
       if (u) day.updatedAt = u;
       state.days[date] = day;
@@ -188,5 +205,16 @@ export function sanitizeState(raw: unknown): AppState | null {
   }
   const past = history(raw.history);
   if (past.length) state.history = past;
+  if (Array.isArray(raw.urgeLog)) {
+    state.urgeLog = raw.urgeLog
+      .filter(isObj)
+      .map((e) => {
+        const at = str(e.at, 40);
+        const tr = str(e.trigger, 40);
+        return at && !Number.isNaN(Date.parse(at)) ? { at, ok: e.ok === true, ...(tr ? { trigger: tr } : {}) } : null;
+      })
+      .filter((e): e is NonNullable<typeof e> => e !== null)
+      .slice(-300);
+  }
   return state;
 }

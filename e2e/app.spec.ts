@@ -94,20 +94,42 @@ test('una caída muestra los disparadores y avisa sin juzgar', async ({ page }) 
   await expect(page.getByRole('img', { name: /Tu porcentaje diario/ })).toBeVisible();
 });
 
-test('botón de urgencia: muestra tu meta, respira 10 minutos y cuenta el antojo', async ({ page }) => {
+test('SOS: qué lo disparó, tu plan, respira 10 minutos y cuenta el antojo', async ({ page }) => {
   await setupManual(page);
-  await page.getByRole('button', { name: 'Tengo un antojo' }).click();
-  const dlg = page.getByRole('dialog', { name: 'Botón de urgencia' });
+  await page.getByRole('button', { name: /^SOS/ }).click();
+  const dlg = page.getByRole('dialog', { name: 'SOS' });
+  await expect(dlg).toContainText('¿Qué lo disparó?');
+  await dlg.getByRole('button', { name: 'Estrés' }).click();
+  await dlg.getByLabel(/Tu plan para la próxima/).fill('salgo a caminar 10 minutos');
+  await dlg.getByRole('button', { name: /^Seguir/ }).click();
+  await expect(dlg).toContainText('Tu plan');
+  await expect(dlg).toContainText('salgo a caminar 10 minutos');
   await expect(dlg).toContainText('10:00');
   await expect(dlg).toContainText('«Dos minutos. Solo empiezo.»');
   await dlg.getByRole('button', { name: 'Cigarro' }).click();
   await expect(dlg).toContainText('«No fumo.»');
   await page.clock.runFor(10 * 60_000);
   await expect(dlg).toContainText('¡Pasó!');
-  await dlg.getByRole('button', { name: 'Lo superé' }).click();
-  await expect(page.getByRole('status').filter({ hasText: 'Lo superaste' })).toBeVisible();
+  await dlg.getByRole('button', { name: 'Lo pasé' }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'Lo pasaste' })).toBeVisible();
   await nav(page, 'Premios');
   await expect(page.getByText('1 antojo superado con el botón de urgencia')).toBeVisible();
+  // El mapa de disparadores suma el SOS y muestra tu plan.
+  await nav(page, 'Análisis');
+  await expect(page.getByText('SOS: 1 de 1 pasados')).toBeVisible();
+  await expect(page.getByText('Tu plan: si estrés, salgo a caminar 10 minutos')).toBeVisible();
+});
+
+test('al caer puedes escribir qué pasó (y se guarda)', async ({ page }) => {
+  await setupManual(page);
+  const habit = page.getByRole('article').first();
+  await habit.locator('.choice-btn.fail').click();
+  const note = habit.getByLabel('¿Qué pasó? (opcional)');
+  await note.fill('me quedé en el celular hasta tarde');
+  await note.blur();
+  await page.reload();
+  await draw(page, PATTERN);
+  await expect(page.getByRole('article').first().getByLabel('¿Qué pasó? (opcional)')).toHaveValue('me quedé en el celular hasta tarde');
 });
 
 test('escalón de 7 días: el premio se reclama al llegar, sin dinero', async ({ page }) => {
@@ -180,7 +202,7 @@ test('semana victoriosa: el promedio con Val Q cuenta para el gran premio', asyn
   expect(share).not.toContain('Hábito');
 });
 
-test('carga la configuración con premios, gran premio y «Dije no a una fiesta»', async ({ page }) => {
+test('carga la configuración con premios y gran premio (sin mostrar Bs ni lo «recuperado»)', async ({ page }) => {
   await page.clock.install({ time: SATURDAY_NIGHT });
   await page.goto('./');
   const config = {
@@ -206,10 +228,10 @@ test('carga la configuración con premios, gran premio y «Dije no a una fiesta�
   const goal = page.getByRole('button', { name: 'Tu meta' });
   await expect(goal).toContainText('Gran premio de prueba');
   await expect(goal).toContainText('89');
-  await page.getByRole('button', { name: 'Dije no a una fiesta' }).click();
-  await expect(page.getByRole('status').filter({ hasText: 'Decir no también es ganar.' })).toBeVisible();
+  // 2.10: ya no se muestra lo «recuperado» ni el botón de la fiesta (los datos quedan guardados).
   await page.getByRole('article', { name: 'Hábito dos' }).getByRole('button', { name: 'Sí' }).click();
-  await expect(page.getByLabel('Lo que recuperas')).toContainText('día de mente clara');
+  await expect(page.getByLabel('Lo que recuperas')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Dije no a una fiesta' })).toHaveCount(0);
   // Sin dinero: los montos del archivo quedan guardados, pero no se muestran.
   await expect(page.getByText(/Bs\s?\d/)).toHaveCount(0);
 });
@@ -367,11 +389,11 @@ test('modo prueba: mueve la fecha y no toca tus datos reales', async ({ page }) 
   await expect(page.getByLabel('Racha').locator('.big')).toHaveText('0');
 });
 
-test('el botón «Tengo un antojo» del widget abre la urgencia', async ({ page }) => {
+test('el botón «SOS» del widget abre el SOS', async ({ page }) => {
   await setupManual(page);
   await page.goto('./?urgencia=1');
   await draw(page, PATTERN);
-  await expect(page.getByRole('dialog', { name: 'Botón de urgencia' })).toBeVisible();
+  await expect(page.getByRole('dialog', { name: 'SOS' })).toBeVisible();
   expect(page.url()).not.toContain('urgencia');
 });
 

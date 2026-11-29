@@ -104,15 +104,17 @@ describe('racha', () => {
 });
 
 describe('escalones y premios', () => {
-  it('cada 7 días hasta el día 84 en un ciclo de 90', () => {
+  it('el primero a los 3 días (2.10) y después cada 7 hasta el día 84 en un ciclo de 90', () => {
     const ms = milestones(90);
-    expect(ms[0]).toBe(7);
+    expect(ms.slice(0, 3)).toEqual([3, 7, 14]);
     expect(ms.at(-1)).toBe(84);
-    expect(ms).toHaveLength(12);
+    expect(ms).toHaveLength(13);
   });
 
   it('próximo escalón', () => {
-    expect(nextMilestone(0, 90)).toBe(7);
+    expect(nextMilestone(0, 90)).toBe(3);
+    expect(nextMilestone(2, 90)).toBe(3);
+    expect(nextMilestone(3, 90)).toBe(7);
     expect(nextMilestone(7, 90)).toBe(14);
     expect(nextMilestone(84, 90)).toBeNull();
   });
@@ -126,7 +128,8 @@ describe('escalones y premios', () => {
   it('se muestran al menos 4 filas de premios y dos más que lo alcanzado', () => {
     expect(rewardRows(0, 90)).toBe(4);
     expect(rewardRows(21, 90)).toBe(5);
-    expect(rewardRows(90, 90)).toBe(12);
+    // Todos los escalones: 13 con el del día 3.
+    expect(rewardRows(90, 90)).toBe(13);
   });
 });
 
@@ -174,7 +177,7 @@ describe('análisis', () => {
     const state: AppState = { schema: 2, settings: s, days, claims: {}, chests: {}, urges: 2 };
     const text = buildReport(state, '2026-11-11');
     expect(text).toContain('día 3/90');
-    expect(text).toContain('Racha: 2 días · mejor 2 · próximo escalón: día 7');
+    expect(text).toContain('Racha: 2 días · mejor 2 · próximo escalón: día 3');
     expect(text).toContain('Disparadores (7 días): Estrés (1)');
     expect(text).toContain('Próximo premio (día 7): Comer carne');
     expect(text).not.toContain('Bs');

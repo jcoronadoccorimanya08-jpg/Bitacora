@@ -41,7 +41,8 @@ describe('widget v2 (discreto)', () => {
     for (const d of rangeDates('2026-11-09', '2026-11-11')) st.days[d] = { states: { a: 'ok', b: 'ok' }, triggers: {} };
     const p = buildWidgetPayload(st, '2026-11-11');
     // Sin dinero: el widget ya no recibe Bs.
-    expect(p).toMatchObject({ savedBs: 0, horas: 3, nextStep: 4, nextKind: 'premio', accent: 'verde' });
+    // 2.10: tampoco se muestra lo «recuperado».
+    expect(p).toMatchObject({ savedBs: 0, horas: 0, nextStep: 4, nextKind: 'premio', accent: 'verde' });
     expect(JSON.stringify(p)).not.toContain('privado');
   });
 });

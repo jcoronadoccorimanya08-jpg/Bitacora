@@ -8,7 +8,7 @@ import { useSyncExternalStore } from 'react';
 import { badgeBlocks, earnedTiers } from './badges';
 import { STEP } from './config';
 import { addDays, maxDate, minDate, rangeDates, type ISODate } from './dates';
-import { cycleEnd, cyclePhase, cycleWeeks, dayNumber, dayPct, habitRuns, isClean, lastPlayableDay, markOf, nextMilestone, savings, streakStats } from './engine';
+import { cycleEnd, cyclePhase, cycleWeeks, dayNumber, dayPct, habitRuns, isClean, lastPlayableDay, markOf, nextMilestone, streakStats } from './engine';
 import { steps } from './rewards';
 import type { Accent, AppState } from './types';
 
@@ -83,7 +83,6 @@ export function buildWidgetFrame(state: AppState, today: ISODate): WidgetFrame {
       : rangeDates(maxDate(s.startDate, addDays(ref, -13)), minDate(ref, cycleEnd(s))).map((d) => ({ d, p: Math.round(dayPct(state.days, d, s.habits)), w: isClean(state.days, d, s.habits) }));
   const weeks = cycleWeeks(s);
   const wk = phase === 'before' ? weeks[0] : weeks.find((w) => ref >= w.start && ref <= w.end);
-  const sv = savings(s, state.days, today);
   const next = nextMilestone(st.run, s.cycleLength);
   const stepInfo = next ? steps(s, st.best).find((x) => x.day === next) : undefined;
   return {
@@ -106,7 +105,8 @@ export function buildWidgetFrame(state: AppState, today: ISODate): WidgetFrame {
         }
       : null,
     savedBs: 0, // sin dinero: el widget ya no muestra Bs
-    horas: sv.horas,
+    // 2.10: ya no se muestra lo «recuperado» (pedido de la persona): va en 0 y el widget no lo muestra.
+    horas: 0,
     nextStep: next === null ? null : next - st.run,
     nextKind: stepInfo ? (stepInfo.kind === 'prize' ? 'premio' : 'cofre') : null,
     step: STEP,

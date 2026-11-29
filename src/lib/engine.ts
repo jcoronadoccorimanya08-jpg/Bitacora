@@ -8,7 +8,7 @@
  * - Un día pasado sin marcar cuenta como no limpio.
  * - Escalón cada 7 días de racha (7, 14, 21… hasta el final del ciclo), cada uno con su premio.
  */
-import { STEP } from './config';
+import { FIRST_STEP, STEP } from './config';
 import { addDays, diffDays, maxDate, minDate, rangeDates, weekday, type ISODate } from './dates';
 import type { DayRecord, Habit, Mark, Settings } from './types';
 
@@ -101,9 +101,9 @@ export function streakStats(s: Settings, days: Days, today: ISODate): StreakStat
   return { run, best, misses };
 }
 
-/** Escalones del ciclo: 7, 14, … hasta cycleLength. */
+/** Escalones del ciclo: el primero a los 3 días y después 7, 14, … hasta cycleLength. */
 export function milestones(cycleLength: number): number[] {
-  const out: number[] = [];
+  const out: number[] = FIRST_STEP < STEP && FIRST_STEP <= cycleLength ? [FIRST_STEP] : [];
   for (let m = STEP; m <= cycleLength; m += STEP) out.push(m);
   return out;
 }
@@ -209,6 +209,18 @@ export function triggerCounts(days: Days, dates: ISODate[]): [string, number][] 
     for (const list of Object.values(t)) for (const x of list) count[x] = (count[x] ?? 0) + 1;
   }
   return Object.entries(count).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+}
+
+/** El SOS por disparador: cuántas veces lo pasaste y cuántas caíste (2.10). */
+export function urgeByTrigger(log: readonly { trigger?: string; ok: boolean }[] | undefined): Record<string, { ok: number; fell: number }> {
+  const out: Record<string, { ok: number; fell: number }> = {};
+  for (const e of log ?? []) {
+    const k = e.trigger ?? '';
+    const x = (out[k] ??= { ok: 0, fell: 0 });
+    if (e.ok) x.ok++;
+    else x.fell++;
+  }
+  return out;
 }
 
 /** Caídas por día de la semana, de lunes a domingo. */

@@ -21,17 +21,15 @@ import {
   markOf,
   nextMilestone,
   okCount,
-  savings,
   streakStats,
 } from '../lib/engine';
 import { haptic, toast } from '../lib/feedback';
 import { takeUrgeRequest } from '../lib/launch';
-import { formatHours } from '../lib/report';
 import { badgeBlocks, BADGE_PCT, earnedTiers } from '../lib/badges';
 import { steps, wildcards, withClaims } from '../lib/rewards';
 import { actions, biometricSupport, enableBiometric, getState, lock } from '../lib/store';
 import type { HabitRun } from '../lib/engine';
-import type { AppState, Habit, Mark, Settings } from '../lib/types';
+import type { AppState, Mark, Settings } from '../lib/types';
 
 interface Props {
   state: AppState;
@@ -61,7 +59,7 @@ export function TodayScreen({ state, today, hasBio, selected, onSelect, onGo, on
   const clean = isClean(state.days, selected, s.habits);
   const wild = wildcards(state);
   const [urge, setUrge] = useState(false);
-  // Si la app se abrió desde el botón «Tengo un antojo» del widget, abre la urgencia.
+  // Si la app se abrió desde el botón «SOS» del widget, abre la urgencia.
   useEffect(() => {
     if (takeUrgeRequest()) setUrge(true);
   }, []);
@@ -148,7 +146,7 @@ export function TodayScreen({ state, today, hasBio, selected, onSelect, onGo, on
       <GoalCard state={state} today={today} onOpen={() => onGo('premios')} />
 
       <button type="button" className="urge-btn" onClick={() => setUrge(true)}>
-        <Icon name="lifebuoy" size={22} /> Tengo un antojo
+        <Icon name="lifebuoy" size={22} /> SOS · ¿antojo?
       </button>
 
       {!hasBio && <BioPromo />}
@@ -247,7 +245,7 @@ export function TodayScreen({ state, today, hasBio, selected, onSelect, onGo, on
             )}
           </section>
 
-          <SavingsCard state={state} today={today} selected={selected} editable={editable} />
+
 
           <SectionTitle aside={`${okCount(state.days, selected, s.habits)}/${s.habits.length} limpios`}>Tu día</SectionTitle>
           {s.habits.map((h, i) => {
@@ -258,7 +256,6 @@ export function TodayScreen({ state, today, hasBio, selected, onSelect, onGo, on
               <article key={h.id} className={`vcard ${m ?? ''}`} aria-label={h.name}>
                 <div className="vcard-head">
                   <h3>{h.name}</h3>
-                  {h.value && h.value.amount > 0 && valueTag(h) && <span className="value-tag">{valueTag(h)}</span>}
                 </div>
                 {r && <HabitStats run={r} index={i} />}
                 <p className="q">{h.q}</p>
@@ -291,6 +288,12 @@ export function TodayScreen({ state, today, hasBio, selected, onSelect, onGo, on
                         </button>
                       ))}
                     </div>
+                    <NoteField key={`${selected}-${h.id}`} value={rec?.notes?.[h.id] ?? ''} disabled={!editable} onSave={(t) => actions.setNote(selected, h.id, t)} />
+                  </div>
+                )}
+                {m === 'fail' && s.triggers.length === 0 && (
+                  <div className="trig">
+                    <NoteField key={`${selected}-${h.id}`} value={rec?.notes?.[h.id] ?? ''} disabled={!editable} onSave={(t) => actions.setNote(selected, h.id, t)} />
                   </div>
                 )}
                 {h.phrase && <p className="phrase">«{h.phrase}»</p>}
@@ -317,72 +320,20 @@ export function TodayScreen({ state, today, hasBio, selected, onSelect, onGo, on
           state={state}
           today={today}
           onClose={() => setUrge(false)}
-          onDone={() => {
-            actions.urgeDone();
+          onDone={(trigger, ok) => {
+            actions.urgeDone(trigger, ok);
             setUrge(false);
-            celebrate('day');
-            haptic([15, 40, 15]);
-            toast('Lo superaste. Eso también es racha.', 'reward');
+            if (ok) {
+              celebrate('day');
+              haptic([15, 40, 15]);
+              toast('Lo pasaste. Eso también es racha.', 'reward');
+            } else {
+              toast('Anotado, sin culpa. Marca tu caída en la lista: así ves qué se repite.', 'neutral');
+            }
           }}
         />
       )}
     </>
-  );
-}
-
-/** Lo que suma un día limpio (sin dinero: los Bs quedan guardados pero no se muestran). */
-function valueTag(h: Habit): string {
-  const v = h.value!;
-  if (v.kind === 'bs') return '';
-  if (v.kind === 'horas') return `+${formatHours(v.amount)}/día`;
-  return `+${v.amount === 1 ? '1 día' : `${v.amount} días`}`;
-}
-
-function SavingsCard({ state, today, selected, editable }: { state: AppState; today: ISODate; selected: ISODate; editable: boolean }) {
-  const s = state.settings;
-  const sv = savings(s, state.days, today);
-  const hasHours = s.habits.some((h) => h.value?.kind === 'horas');
-  const party = Boolean(state.days[selected]?.party);
-  const hasStats = hasHours || sv.dias.length > 0;
-  if (!hasStats && !s.partyBonus) return null;
-  return (
-    <section className="card save-card" aria-label="Lo que recuperas">
-      <div className="card-title">Lo que recuperas</div>
-      <div className="save-grid">
-        {hasHours && (
-          <div className="save-stat">
-            <b>{formatHours(sv.horas)}</b>
-            <span>recuperadas</span>
-          </div>
-        )}
-        {sv.dias.map((d) => (
-          <div key={d.habit.id} className="save-stat">
-            <b>{d.days}</b>
-            <span>
-              {d.days === 1 ? 'día' : 'días'} de {d.label.toLowerCase()}
-            </span>
-          </div>
-        ))}
-      </div>
-      {s.partyBonus > 0 && (
-        <button
-          type="button"
-          className="btn block party-btn"
-          aria-pressed={party}
-          disabled={!editable}
-          onClick={() => {
-            actions.toggleParty(selected);
-            haptic(12);
-            if (!party) {
-              celebrate('day');
-              toast('Decir no también es ganar.', 'reward');
-            }
-          }}
-        >
-          <Icon name="ban" size={18} /> {party ? 'Dijiste no a una fiesta ✓' : 'Dije no a una fiesta'}
-        </button>
-      )}
-    </section>
   );
 }
 
@@ -488,5 +439,25 @@ function HabitStats({ run, index }: { run: HabitRun; index: number }) {
       {run.counted > 0 && <span>· {run.pct} % limpio</span>}
       {run.best > run.run && <span>· mejor {run.best}</span>}
     </p>
+  );
+}
+
+/** «¿Qué pasó?» al caer: se guarda al salir del campo (cifrado, como todo lo tuyo). */
+function NoteField({ value, disabled, onSave }: { value: string; disabled: boolean; onSave: (t: string) => void }) {
+  const [v, setV] = useState(value);
+  return (
+    <label className="lbl-field note-field">
+      <span>¿Qué pasó? (opcional)</span>
+      <textarea
+        className="field"
+        rows={2}
+        maxLength={500}
+        value={v}
+        disabled={disabled}
+        placeholder="Por ejemplo: me quedé en el celular hasta tarde y…"
+        onChange={(e) => setV(e.target.value)}
+        onBlur={() => v.trim() !== value.trim() && onSave(v)}
+      />
+    </label>
   );
 }

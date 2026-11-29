@@ -58,6 +58,8 @@ export interface Settings {
   syncCode?: string;
   autoLockMinutes: number;
   createdAt: string;
+  /** Tus planes «si pasa X, hago Y», por disparador (2.10). Se escriben en el teléfono. */
+  plans?: Record<string, string>;
   lastBackupAt?: string;
 }
 
@@ -72,7 +74,17 @@ export interface DayRecord {
   /** Día salvado con un comodín: cuenta como limpio para la racha. */
   wildcard?: boolean;
   mood?: Mood;
+  /** «¿Qué pasó?» al caer, por hábito (2.10). Solo dentro de tus datos cifrados. */
+  notes?: Record<string, string>;
   updatedAt?: string;
+}
+
+/** Un uso del botón SOS (2.10): cuándo, qué lo disparó y cómo terminó. */
+export interface UrgeEntry {
+  at: string;
+  trigger?: string;
+  /** true: lo pasaste; false: caíste (sin culpa: es información). */
+  ok: boolean;
 }
 
 export type ChestOutcome = 'bs20' | 'bs50' | 'wildcard' | 'series';
@@ -107,6 +119,8 @@ export interface AppState {
   chests: Record<string, Chest>;
   /** Antojos superados con el botón de urgencia. */
   urges: number;
+  /** Cada uso del SOS, para el mapa de disparadores (2.10; los últimos 300). */
+  urgeLog?: UrgeEntry[];
   /** Opcional: ciclos anteriores (los estados guardados antes no lo tienen). */
   history?: CycleSummary[];
 }

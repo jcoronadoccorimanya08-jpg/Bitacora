@@ -16,7 +16,7 @@ import {
   lastPlayableDay,
   markOf,
   moodStats,
-  savings,
+  urgeByTrigger,
   streakStats,
   triggerCounts,
 } from '../lib/engine';
@@ -40,7 +40,11 @@ export function InsightsScreen({ state, today, onOpenDay }: { state: AppState; t
   const maxDay = Math.max(1, ...byDay);
   const worstDay = byDay.some((n) => n > 0) ? ['lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 'domingo'][byDay.indexOf(Math.max(...byDay))] : null;
   const series = dailySeries(s, state.days, today);
-  const sv = savings(s, state.days, today);
+  const sos = urgeByTrigger(state.urgeLog);
+  const urgeTotal = (state.urgeLog ?? []).length;
+  const urgeOk = (state.urgeLog ?? []).filter((e) => e.ok).length;
+  // Los disparadores con caídas y los que solo aparecieron en el SOS.
+  const mapRows: [string, number][] = [...allTriggers, ...Object.keys(sos).filter((t) => t && !allTriggers.some(([x]) => x === t)).map((t): [string, number] => [t, 0])];
   const team = teamFor(s, state.days, today);
   const report = buildReport(state, today, team.victories);
 
@@ -102,29 +106,6 @@ export function InsightsScreen({ state, today, onOpenDay }: { state: AppState; t
         </p>
       </section>
 
-      {(sv.byHabit.some((x) => x.kind !== 'bs') || sv.parties > 0) && (
-        <>
-          <SectionTitle>Lo que recuperaste</SectionTitle>
-          <section className="card">
-            {sv.byHabit.filter((x) => x.kind !== 'bs').map((x) => (
-              <div key={x.habit.id} className="hstat">
-                <div className="hstat-head">
-                  <b>{x.habit.name}</b>
-                  <span>{x.kind === 'horas' ? formatHours(x.total) : `${x.total} ${x.total === 1 ? 'día' : 'días'}${x.habit.value?.label ? ` · ${x.habit.value.label.toLowerCase()}` : ''}`}</span>
-                </div>
-              </div>
-            ))}
-            {sv.parties > 0 && (
-              <div className="hstat">
-                <div className="hstat-head">
-                  <b>Dijiste no a una fiesta</b>
-                  <span>{sv.parties === 1 ? '1 vez' : `${sv.parties} veces`}</span>
-                </div>
-              </div>
-            )}
-          </section>
-        </>
-      )}
 
       <SectionTitle aside={week.length ? formatRange(week[0]!, week[week.length - 1]!) : undefined}>Resumen de la semana</SectionTitle>
       <section className="card">
@@ -173,20 +154,24 @@ export function InsightsScreen({ state, today, onOpenDay }: { state: AppState; t
         <History state={state} today={today} onOpenDay={onOpenDay} />
       </section>
 
-      <SectionTitle>Disparadores del ciclo</SectionTitle>
+      <SectionTitle aside={urgeTotal ? `SOS: ${urgeOk} de ${urgeTotal} pasados` : undefined}>Tu mapa de disparadores</SectionTitle>
       <section className="card">
-        {allTriggers.length === 0 ? (
-          <p style={{ marginTop: 0 }}>Cuando marques una caída, anota qué la disparó. Aquí verás qué se repite.</p>
+        {allTriggers.length === 0 && !urgeTotal ? (
+          <p style={{ marginTop: 0 }}>Cuando marques una caída o uses el SOS, anota qué lo disparó. Aquí verás qué se repite y tu plan para cada uno.</p>
         ) : (
-          allTriggers.map(([t, n]) => (
+          mapRows.map(([t, n]) => (
             <div key={t} className="hstat">
               <div className="hstat-head">
                 <b>{t}</b>
-                <span>{n}</span>
+                <span>
+                  {n ? `${n} ${n === 1 ? 'caída' : 'caídas'}` : ''}
+                  {sos[t]?.ok ? `${n ? ' · ' : ''}SOS ${sos[t]!.ok} ✓` : ''}
+                </span>
               </div>
               <div className="bar">
                 <i style={{ width: `${Math.round((n / maxTrig) * 100)}%`, background: 'var(--fail)' }} />
               </div>
+              <p className="fine plan-line">{s.plans?.[t] ? `Tu plan: si ${t.toLowerCase()}, ${s.plans[t]}` : 'Sin plan todavía: escríbelo en Ajustes → Tus planes.'}</p>
             </div>
           ))
         )}

@@ -21,9 +21,10 @@ describe('escalones', () => {
   it('los días sin premio son cofres y el último es doble', () => {
     const st = initialState({ startDate: START, habits: H, milestones: MS });
     const list = steps(st.settings, 0);
-    expect(list).toHaveLength(12);
+    expect(list).toHaveLength(13);
     expect(list.filter((x) => x.kind === 'prize').map((x) => x.day)).toEqual([7, 14, 21, 28, 42, 56, 70]);
-    expect(list.filter((x) => x.kind === 'chest').map((x) => x.day)).toEqual([35, 49, 63, 77, 84]);
+    // 2.10: el primer escalón (día 3) es un cofre si no le pusiste premio.
+    expect(list.filter((x) => x.kind === 'chest').map((x) => x.day)).toEqual([3, 35, 49, 63, 77, 84]);
     const last = list.at(-1)!;
     expect(last.kind === 'chest' && last.keys).toEqual(['84a', '84b']);
   });
@@ -34,7 +35,7 @@ describe('escalones', () => {
     st.chests['35'] = { outcome: 'bs20', openedAt: '' };
     const list = withClaims(steps(st.settings, 50), st);
     expect(claimable(list).map((x) => x.day)).toEqual([14, 21, 28, 42]);
-    expect(pendingChests(list, st)).toEqual(['49']);
+    expect(pendingChests(list, st)).toEqual(['3', '49']);
     expect(nextPrize(list)?.day).toBe(56);
   });
 });

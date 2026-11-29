@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { BADGE_PCT, TIERS } from '../lib/badges';
-import { STEP, URGE_MINUTES } from '../lib/config';
+import { FIRST_STEP, STEP, URGE_MINUTES } from '../lib/config';
 import { OTHER_NAME, VICTORY_PCT } from '../lib/team';
 import type { Settings } from '../lib/types';
 import { Icon } from './Icon';
@@ -9,9 +9,10 @@ import { Icon } from './Icon';
 export const WHATS_NEW = {
   version: __APP_VERSION__,
   items: [
-    'Sincronización más segura: si cambias algo en el celular y en la tablet a la vez, ahora se juntan los dos cambios en vez de pisarse.',
-    'Al vincular un dispositivo que ya tiene datos, te pregunta cuáles se quedan, y guarda una copia para «Deshacer».',
-    'Si escribes mal el código, te avisa. Y recuperar un respaldo ya no apaga la sincronización.',
+    '🆘 «SOS» en vez de «Tengo un antojo»: qué lo disparó, tu plan y 10 minutos con la ola. Al final, cómo terminó.',
+    '📝 Al caer puedes escribir qué pasó. Y en Ajustes, tus planes «si pasa esto, hago esto».',
+    '🗺️ Tu mapa de disparadores ahora suma el SOS y muestra tu plan para cada uno.',
+    '🥉 El primer escalón llega a los 3 días (después, cada 7). Y ya no se muestra lo «recuperado».',
   ],
 };
 
@@ -63,7 +64,7 @@ export function HowItWorks({ s, onClose }: { s: Settings; onClose: () => void })
           <div className="card-title">Escalones y premios</div>
           <ul>
             <li>
-              Cada {STEP} días de racha llegas a un escalón: un <b>premio</b>, que reclamas al llegar, o un <b>cofre sorpresa</b> (un comodín o una noche de
+              El primer escalón llega a los {FIRST_STEP} días de racha y después cada {STEP}: un <b>premio</b>, que reclamas al llegar, o un <b>cofre sorpresa</b> (un comodín o una noche de
               series). El último trae cofre doble.
             </li>
             <li>Cuentan con tu mejor racha: si caes, lo ganado no se pierde.</li>
@@ -97,8 +98,8 @@ export function HowItWorks({ s, onClose }: { s: Settings; onClose: () => void })
           <div className="card-title">Botón de urgencia y ánimo</div>
           <ul>
             <li>
-              Cuando llegue el antojo, toca <b>«Tengo un antojo»</b>: ves tu gran premio, tu frase y tu racha, y respiras {URGE_MINUTES} minutos. El antojo sube, llega a su punto y
-              baja.
+              Cuando llegue el antojo, toca <b>«SOS»</b>: eliges qué lo disparó, ves tu plan («si pasa esto, hago esto»), tu gran premio y tu racha, y respiras {URGE_MINUTES} minutos. El antojo sube, llega a su punto y
+              baja. Al final dices cómo terminó, sin culpa: todo va a tu mapa de disparadores.
             </li>
             <li>Marca tu ánimo con un toque. En Análisis ves cómo se relaciona con tus días limpios.</li>
           </ul>

@@ -4,6 +4,10 @@ export const APP_NAME = 'Bitácora';
 export const CYCLE_LENGTH = 90;
 /** Cada cuántos días de racha hay un escalón. */
 export const STEP = 7;
+/** El primer escalón llega antes (2.10): con rachas cortas, un logro cerca engancha más. Después, cada 7. */
+export const FIRST_STEP = 3;
+/** Ideas para moverte mientras pasa el antojo (genéricas: lo tuyo va en tus planes). */
+export const MOVE_IDEAS = ['Toma un vaso de agua fría 💧', 'Sal a caminar 5 minutos 🚶', 'Escríbele a alguien 💬', 'Haz 10 sentadillas 🏋️'];
 export const MAX_HABITS = 6;
 export const MAX_TRIGGERS = 14;
 export const AUTOLOCK_OPTIONS = [0, 1, 5] as const;

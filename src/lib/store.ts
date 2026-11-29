@@ -431,8 +431,36 @@ export const actions = {
     return chest;
   },
 
-  urgeDone() {
-    update((st) => ({ ...st, urges: st.urges + 1 }));
+  /** SOS: lo pasaste (suma un antojo vencido) o caíste (sin culpa). Queda en el mapa de disparadores. */
+  urgeDone(trigger?: string, ok = true) {
+    update((st) => ({
+      ...st,
+      urges: st.urges + (ok ? 1 : 0),
+      urgeLog: [...(st.urgeLog ?? []), { at: new Date().toISOString(), ok, ...(trigger ? { trigger } : {}) }].slice(-300),
+    }));
+  },
+
+  /** «¿Qué pasó?» al caer (vacío lo quita). */
+  setNote(date: ISODate, habitId: string, text: string) {
+    update((st) => {
+      const prev = dayOf(st, date);
+      const notes = { ...(prev.notes ?? {}) };
+      const t = text.trim().slice(0, 500);
+      if (t) notes[habitId] = t;
+      else delete notes[habitId];
+      return { ...st, days: { ...st.days, [date]: { ...prev, notes, updatedAt: new Date().toISOString() } } };
+    });
+  },
+
+  /** Tu plan «si pasa X, hago Y» para un disparador (vacío lo quita). */
+  setPlan(trigger: string, text: string) {
+    updateSettings((s) => {
+      const plans = { ...(s.plans ?? {}) };
+      const t = text.trim().slice(0, 200);
+      if (t) plans[trigger] = t;
+      else delete plans[trigger];
+      return { ...s, plans };
+    });
   },
 
   setStartDate(startDate: ISODate) {

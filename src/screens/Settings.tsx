@@ -240,6 +240,20 @@ export function SettingsScreen({ state, today, hasBio }: { state: AppState; toda
         )}
       </div>
 
+      {s.triggers.length > 0 && (
+        <>
+          <SectionTitle>Tus planes: «si pasa esto, hago esto»</SectionTitle>
+          <div className="group">
+            {s.triggers.map((t) => (
+              <PlanRow key={t} trigger={t} value={s.plans?.[t] ?? ''} />
+            ))}
+          </div>
+          <p className="fine" style={{ marginTop: 8, textAlign: 'left' }}>
+            Decidir antes qué vas a hacer funciona mejor que la fuerza de voluntad en el momento. Aparece en el SOS cuando eliges ese disparador.
+          </p>
+        </>
+      )}
+
       <SectionTitle>Gran premio</SectionTitle>
       <div className="group">
         <Item title="«Dije no a una fiesta»" note={s.partyBonus ? 'El botón aparece en Hoy y queda anotado el día que lo tocas.' : 'Botón apagado.'}>
@@ -815,5 +829,24 @@ function AddRow({ value, setValue, placeholder, onAdd }: { value: string; setVal
         <Icon name="plus" size={20} />
       </button>
     </div>
+  );
+}
+
+/** Un plan «si pasa X, hago Y»: se guarda al salir del campo. */
+function PlanRow({ trigger, value }: { trigger: string; value: string }) {
+  const [v, setV] = useState(value);
+  return (
+    <label className="item col plan-row">
+      <span className="plan-if">Si {trigger.toLowerCase()}…</span>
+      <input
+        className="field"
+        value={v}
+        maxLength={200}
+        placeholder="…salgo a caminar, tomo agua fría y le escribo a alguien"
+        aria-label={`Tu plan si ${trigger.toLowerCase()}`}
+        onChange={(e) => setV(e.target.value)}
+        onBlur={() => v.trim() !== value.trim() && actions.setPlan(trigger, v)}
+      />
+    </label>
   );
 }

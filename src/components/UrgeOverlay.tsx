@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
-import { URGE_MINUTES } from '../lib/config';
+import { MOVE_IDEAS, URGE_MINUTES } from '../lib/config';
 import { type ISODate } from '../lib/dates';
 import { streakStats } from '../lib/engine';
 import { haptic } from '../lib/feedback';
+import { actions } from '../lib/store';
 import { grandStatus, nextPrize, steps, withClaims } from '../lib/rewards';
 import { teamFor } from '../lib/team';
 import type { AppState } from '../lib/types';
@@ -12,13 +13,17 @@ const BREATH_MS = 10_000;
 const INHALE_MS = 4_000;
 
 /**
- * Botón de urgencia: cuando llega el antojo, te muestra lo que estás construyendo y te acompaña 10 minutos
- * respirando. El antojo sube, llega a su punto y baja: no hace falta pelearlo, solo dejarlo pasar.
+ * SOS (2.10): cuando llega el antojo. 1) Qué lo disparó (un toque). 2) Tu plan «si pasa X, hago Y».
+ * 3) La ola de 10 minutos: respiras, ves lo que estás construyendo y tres ideas para moverte.
+ * 4) ¿Cómo terminó? Lo pasé o caí, sin culpa: todo queda en tu mapa de disparadores.
  */
-export function UrgeOverlay({ state, today, onClose, onDone }: { state: AppState; today: ISODate; onClose: () => void; onDone: () => void }) {
+export function UrgeOverlay({ state, today, onClose, onDone }: { state: AppState; today: ISODate; onClose: () => void; onDone: (trigger: string | undefined, ok: boolean) => void }) {
   const s = state.settings;
   const total = URGE_MINUTES * 60_000;
-  const [t0] = useState(() => Date.now());
+  const [step, setStep] = useState<'trigger' | 'wave'>(s.triggers.length ? 'trigger' : 'wave');
+  const [trigger, setTrigger] = useState<string | undefined>(undefined);
+  const [planDraft, setPlanDraft] = useState('');
+  const [t0, setT0] = useState(() => Date.now());
   const [now, setNow] = useState(t0);
   const withPhrase = useMemo(() => s.habits.filter((h) => h.phrase.trim()), [s.habits]);
   const [pick, setPick] = useState(withPhrase[0]?.id ?? '');
@@ -50,15 +55,77 @@ export function UrgeOverlay({ state, today, onClose, onDone }: { state: AppState
 
   const phrase = withPhrase.find((h) => h.id === pick)?.phrase ?? 'El antojo sube, llega a su punto y baja. Solo déjalo pasar.';
 
+  const plan = trigger ? s.plans?.[trigger] : undefined;
+
+  if (step === 'trigger') {
+    return (
+      <div className="urge" role="dialog" aria-modal="true" aria-label="SOS">
+        <div className="urge-inner">
+          <div className="urge-top">
+            <span className="eyebrow">SOS</span>
+            <button type="button" className="icon-btn" aria-label="Cerrar" onClick={onClose}>
+              <Icon name="x" />
+            </button>
+          </div>
+          <h2 className="urge-q">¿Qué lo disparó?</h2>
+          <div className="tchips" role="group" aria-label="Qué lo disparó">
+            {s.triggers.map((t) => (
+              <button key={t} type="button" className="tchip" aria-pressed={trigger === t} onClick={() => setTrigger(trigger === t ? undefined : t)}>
+                {t}
+              </button>
+            ))}
+          </div>
+          {trigger &&
+            (plan ? (
+              <div className="urge-plan">
+                <span className="goal-eyebrow">Tu plan</span>
+                <b>
+                  Si {trigger.toLowerCase()}, {plan}
+                </b>
+              </div>
+            ) : (
+              <label className="lbl-field urge-plan">
+                <span>Tu plan para la próxima: si {trigger.toLowerCase()}, ¿qué haces?</span>
+                <input className="field" value={planDraft} maxLength={200} placeholder="Por ejemplo: salgo a caminar y le escribo a alguien" onChange={(e) => setPlanDraft(e.target.value)} />
+              </label>
+            ))}
+          <div className="urge-actions">
+            <button
+              type="button"
+              className="btn primary block"
+              onClick={() => {
+                if (trigger && !plan && planDraft.trim()) actions.setPlan(trigger, planDraft);
+                setT0(Date.now());
+                setNow(Date.now());
+                setStep('wave');
+              }}
+            >
+              Seguir: {URGE_MINUTES} minutos
+            </button>
+            <button type="button" className="btn ghost block" onClick={() => setStep('wave')}>
+              Saltar
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   return (
-    <div className="urge" role="dialog" aria-modal="true" aria-label="Botón de urgencia">
+    <div className="urge" role="dialog" aria-modal="true" aria-label="SOS">
       <div className="urge-inner">
         <div className="urge-top">
-          <span className="eyebrow">Botón de urgencia</span>
+          <span className="eyebrow">SOS{trigger ? ` · ${trigger}` : ''}</span>
           <button type="button" className="icon-btn" aria-label="Cerrar" onClick={onClose}>
             <Icon name="x" />
           </button>
         </div>
+        {plan && (
+          <div className="urge-plan">
+            <span className="goal-eyebrow">Tu plan</span>
+            <b>{plan}</b>
+          </div>
+        )}
 
         {s.grand && g.kind !== 'none' && g.kind !== 'claimed' ? (
           <div className="urge-prize">
@@ -103,9 +170,19 @@ export function UrgeOverlay({ state, today, onClose, onDone }: { state: AppState
           pasa.
         </p>
 
+        <ul className="urge-ideas" aria-label="Para moverte mientras pasa">
+          {MOVE_IDEAS.slice(0, 3).map((x) => (
+            <li key={x}>{x}</li>
+          ))}
+        </ul>
+
+        <p className="urge-q small">¿Cómo terminó?</p>
         <div className="urge-actions">
-          <button type="button" className="btn primary block" onClick={onDone}>
-            <Icon name="check" size={18} /> Lo superé
+          <button type="button" className="btn primary block" onClick={() => onDone(trigger, true)}>
+            <Icon name="check" size={18} /> Lo pasé
+          </button>
+          <button type="button" className="btn block" onClick={() => onDone(trigger, false)}>
+            Caí (sin culpa: es información)
           </button>
           <button type="button" className="btn ghost block" onClick={onClose}>
             Cerrar
