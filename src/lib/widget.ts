@@ -11,6 +11,7 @@ import { addDays, maxDate, minDate, rangeDates, type ISODate } from './dates';
 import { cycleEnd, cyclePhase, cycleWeeks, dayNumber, dayPct, habitRuns, isClean, lastPlayableDay, markOf, nextMilestone, streakStats } from './engine';
 import { steps } from './rewards';
 import type { Accent, AppState } from './types';
+import { sendToRojo } from './rojo';
 
 export interface WidgetDay {
   d: ISODate;
@@ -235,4 +236,5 @@ function sendRaw(msg: string) {
 export function sendWidget(payload: WidgetPayload): void {
   last = JSON.stringify(payload);
   sendRaw(last);
+  sendToRojo(last);
 }
