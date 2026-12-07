@@ -19,6 +19,11 @@ export interface Habit {
   fail: string;
   phrase: string;
   value?: HabitValue;
+  /**
+   * 2.12: agregado con el ciclo en marcha, cuenta desde esta fecha. Los días de antes no cambian (no rompe tu racha).
+   * Sin este campo, cuenta desde el inicio del ciclo.
+   */
+  since?: ISODate;
 }
 
 /** Premio de un escalón de la racha (día 7, 14, …). */
@@ -73,6 +78,7 @@ export interface DayRecord {
   party?: boolean;
   /** Día salvado con un comodín: cuenta como limpio para la racha. */
   wildcard?: boolean;
+  /** Ánimo del día (hasta la 2.11; desde la 2.12 el ánimo vive solo en Val Q). Se guarda para no perder nada. */
   mood?: Mood;
   /** «¿Qué pasó?» al caer, por hábito (2.10). Solo dentro de tus datos cifrados. */
   notes?: Record<string, string>;

@@ -65,6 +65,10 @@
   --h4: #ff8ac4;
   --h5: #b8e65a;
   --h6: #4fd1c5;
+  --h7: #e879f9;
+  --h8: #5fd068;
+  --h9: #c3ccc9;
+  --h10: #ff7a59;
   --info-ink: #04182b;
   --info-soft: rgba(90, 182, 255, 0.12);
   --info-line: rgba(90, 182, 255, 0.38);
@@ -119,6 +123,10 @@
     --h4: #c2307a;
     --h5: #4d7a0c;
     --h6: #0e7c6b;
+    --h7: #a21caf;
+    --h8: #1e8a3a;
+    --h9: #5b6764;
+    --h10: #c2410c;
     --info-ink: #ffffff;
     --info-soft: rgba(31, 111, 209, 0.09);
     --info-line: rgba(31, 111, 209, 0.35);
@@ -173,6 +181,10 @@
   --h4: #c2307a;
   --h5: #4d7a0c;
   --h6: #0e7c6b;
+  --h7: #a21caf;
+  --h8: #1e8a3a;
+  --h9: #5b6764;
+  --h10: #c2410c;
   --info-ink: #ffffff;
   --info-soft: rgba(31, 111, 209, 0.09);
   --info-line: rgba(31, 111, 209, 0.35);
@@ -1806,6 +1818,13 @@ dialog::backdrop {
 }
 .hcell.future {
   background: var(--future);
+}
+/* 2.12: días antes de agregar el hábito (no cuentan). */
+.hcell.off,
+.legend-row i.off {
+  box-sizing: border-box;
+  background: transparent;
+  border: 1px dashed var(--muted);
 }
 .hcell.sel {
   outline: 2px solid var(--text);

@@ -9,7 +9,7 @@ import { ConfirmDialog, ScreenHeader, SectionTitle } from '../components/ui';
 import { canShareFiles, downloadBackupText, parseFile, serializeBackup, shareBackupText, type ConfigData } from '../lib/backup';
 import { AUTOLOCK_OPTIONS, HABIT_SUGGESTIONS, MAX_HABITS, MAX_TRIGGERS } from '../lib/config';
 import { diffDays, formatLong, formatShort, isValidISODate, localDateOf, plural, type ISODate } from '../lib/dates';
-import { cycleEnd } from '../lib/engine';
+import { cyclePhase } from '../lib/engine';
 import { toast } from '../lib/feedback';
 import { useInstallPrompt } from '../lib/hooks';
 import { ACCENTS, THEMES } from '../lib/look';
@@ -28,7 +28,7 @@ import {
   replaceState,
   verifyPattern,
 } from '../lib/store';
-import type { AppState, GrandPrize, Habit, HabitValue } from '../lib/types';
+import type { AppState, Habit, HabitValue } from '../lib/types';
 import { useBridgeStatus, type BridgeStatus } from '../lib/widget';
 import type { VaultRecord } from '../lib/vault';
 
@@ -173,7 +173,7 @@ export function SettingsScreen({ state, today, hasBio }: { state: AppState; toda
         {s.habits.map((h, i) => (
           <HabitEditor key={h.id} habit={h} index={i} />
         ))}
-        {s.habits.length < MAX_HABITS && (
+        {s.habits.length < MAX_HABITS ? (
           <AddRow
             value={newHabit}
             setValue={setNewHabit}
@@ -181,9 +181,16 @@ export function SettingsScreen({ state, today, hasBio }: { state: AppState; toda
             onAdd={() => {
               actions.addHabit(newHabit);
               setNewHabit('');
-              toast('Hábito agregado.');
+              toast(cyclePhase(s, today) === 'active' ? 'Hábito agregado. Tu racha y tus días pasados no cambian.' : 'Hábito agregado.', 'success');
             }}
           />
+        ) : (
+          <div className="item">
+            <div className="txt">
+              <b>Llegaste a {MAX_HABITS} hábitos</b>
+              <span>Es el máximo. Para uno nuevo, cambia el nombre de uno que ya no uses.</span>
+            </div>
+          </div>
         )}
         {s.habits.length < MAX_HABITS && (
           <div className="item col">
@@ -199,7 +206,7 @@ export function SettingsScreen({ state, today, hasBio }: { state: AppState; toda
                   className="tchip"
                   onClick={() => {
                     actions.addHabitTemplate(t);
-                    toast(`«${t.name}» agregado.`, 'success');
+                    toast(cyclePhase(s, today) === 'active' ? `«${t.name}» agregado. Tu racha no cambia.` : `«${t.name}» agregado.`, 'success');
                   }}
                 >
                   + {t.name}
@@ -254,15 +261,10 @@ export function SettingsScreen({ state, today, hasBio }: { state: AppState; toda
         </>
       )}
 
-      <SectionTitle>Gran premio</SectionTitle>
-      <div className="group">
-        <Item title="«Dije no a una fiesta»" note={s.partyBonus ? 'El botón aparece en Hoy y queda anotado el día que lo tocas.' : 'Botón apagado.'}>
-          <button type="button" className="btn sm" aria-pressed={s.partyBonus > 0} onClick={() => actions.setPartyBonus(s.partyBonus > 0 ? 0 : 1)}>
-            {s.partyBonus > 0 ? 'Apagar' : 'Mostrar'}
-          </button>
-        </Item>
-        <GrandEditor grand={s.grand} defaultDate={cycleEnd(s)} />
-      </div>
+      <SectionTitle>Premios</SectionTitle>
+      <p className="fine" style={{ textAlign: 'left' }}>
+        Desde la 2.12 los premios, el gran premio y el ánimo del día viven solo en Val Q. Cada día limpio te sigue sumando ⭐ allá.
+      </p>
 
       <SectionTitle>Ciclo</SectionTitle>
       <div className="group">
@@ -278,7 +280,7 @@ export function SettingsScreen({ state, today, hasBio }: { state: AppState; toda
             }}
           />
         </Item>
-        <Item title="Empezar un ciclo nuevo" note="Reinicia la racha, los premios y los cofres. Tus hábitos y tu historial se conservan.">
+        <Item title="Empezar un ciclo nuevo" note="Reinicia la racha. Tus hábitos y tu historial se conservan.">
           <button type="button" className="btn sm" onClick={() => setPending({ kind: 'restart', date: today })}>
             Nuevo
           </button>
@@ -485,7 +487,7 @@ export function SettingsScreen({ state, today, hasBio }: { state: AppState; toda
         }}
       />
 
-      {help && <HowItWorks s={s} onClose={() => setHelp(false)} />}
+      {help && <HowItWorks onClose={() => setHelp(false)} />}
       {overlay?.kind === 'pattern' && <ChangePattern onClose={() => setOverlay(null)} />}
       {overlay?.kind === 'backup' && (
         <BackupPattern
@@ -508,7 +510,7 @@ function confirmContent(p: Pending): { title: string; body: ReactNode; confirmLa
     case 'restart':
       return {
         title: 'Empezar un ciclo nuevo',
-        body: `El nuevo ciclo empezaría hoy, ${formatLong(p.date)}. La racha, los premios y los cofres se reinician; tus hábitos y tu historial se conservan, y el resumen de este ciclo queda en Análisis → Ciclos anteriores. Haz un respaldo antes si quieres guardar este ciclo.`,
+        body: `El nuevo ciclo empezaría hoy, ${formatLong(p.date)}. La racha se reinicia; tus hábitos y tu historial se conservan, y el resumen de este ciclo queda en Análisis → Ciclos anteriores. Haz un respaldo antes si quieres guardar este ciclo.`,
         confirmLabel: 'Empezar',
       };
     case 'restore':
@@ -516,7 +518,7 @@ function confirmContent(p: Pending): { title: string; body: ReactNode; confirmLa
     case 'config':
       return {
         title: 'Aplicar configuración',
-        body: `Tus hábitos pasarán a ser: ${p.habits.map((h) => h.name).join(', ')}.${p.milestones.length ? ` ${p.milestones.length} premios.` : ''}${p.grand ? ` Gran premio: ${p.grand.name}.` : ''} Tu historial se conserva.`,
+        body: `Tus hábitos pasarán a ser: ${p.habits.map((h) => h.name).join(', ')}. Tu historial se conserva.`,
         confirmLabel: 'Aplicar',
       };
     default:
@@ -582,58 +584,6 @@ function HabitEditor({ habit: h, index: i }: { habit: Habit; index: number }) {
           </button>
         </div>
       </details>
-    </div>
-  );
-}
-
-function GrandEditor({ grand, defaultDate }: { grand: GrandPrize | null; defaultDate: ISODate }) {
-  const [name, setName] = useState(grand?.name ?? '');
-  const [date, setDate] = useState(grand?.date ?? '');
-  const [weeks, setWeeks] = useState(grand?.weeks ? String(grand.weeks) : '');
-  const dirty =
-    name.trim() !== (grand?.name ?? '') ||
-    date !== (grand?.date ?? '') ||
-    weeks !== (grand?.weeks ? String(grand.weeks) : '');
-  return (
-    <div className="item col">
-      <div className="txt">
-        <b>Gran premio</b>
-        <span>Lo ves todos los días arriba en Hoy. Se reclama {date && isValidISODate(date) ? `el ${formatLong(date)}` : `al final del ciclo (${formatLong(defaultDate)})`}.</span>
-      </div>
-      <label className="lbl-field">
-        Nombre
-        <input className="field" value={name} maxLength={60} placeholder="Tu gran premio" onChange={(e) => setName(e.target.value)} />
-      </label>
-      <label className="lbl-field">
-        Fecha (opcional)
-        <input className="field" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
-      </label>
-      <label className="lbl-field">
-        Semanas victoriosas necesarias (con Val Q)
-        <input
-          className="field"
-          value={weeks}
-          inputMode="numeric"
-          placeholder="Sin condición"
-          onChange={(e) => setWeeks(e.target.value.replace(/\D/g, '').slice(0, 2))}
-        />
-      </label>
-      <button
-        type="button"
-        className="btn primary block"
-        style={{ marginTop: 10 }}
-        disabled={!dirty || !name.trim()}
-        onClick={() => {
-          const g: GrandPrize = { name: name.trim() };
-          if (grand?.price) g.price = grand.price; // guardado y oculto
-          if (isValidISODate(date)) g.date = date;
-          if (Number(weeks) > 0) g.weeks = Math.min(13, Number(weeks));
-          actions.setGrand(g);
-          toast('Gran premio guardado.', 'success');
-        }}
-      >
-        Guardar gran premio
-      </button>
     </div>
   );
 }

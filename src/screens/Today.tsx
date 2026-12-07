@@ -1,11 +1,9 @@
 import { useEffect, useState } from 'react';
 import { celebrate } from '../components/Confetti';
-import { GoalCard } from '../components/GoalCard';
 import { Icon } from '../components/Icon';
 import { HowItWorks, WhatsNewBanner } from '../components/HowItWorks';
 import { InstallCard } from '../components/InstallCard';
 import { WidgetHint } from '../components/WidgetHint';
-import { MoodPicker } from '../components/MoodPicker';
 import { UrgeOverlay } from '../components/UrgeOverlay';
 import { SectionTitle } from '../components/ui';
 import { APP_NAME, STEP } from '../lib/config';
@@ -13,12 +11,15 @@ import { addDays, diffDays, formatLong, localDateOf, weekday, type ISODate } fro
 import {
   cyclePhase,
   dayNumber,
+  habitActive,
   habitRuns,
+  habitsOn,
   hasFail,
   isClean,
   isEditable,
   lastPlayableDay,
   markOf,
+  milestones,
   nextMilestone,
   okCount,
   streakStats,
@@ -26,7 +27,7 @@ import {
 import { haptic, toast } from '../lib/feedback';
 import { takeUrgeRequest } from '../lib/launch';
 import { badgeBlocks, BADGE_PCT, earnedTiers } from '../lib/badges';
-import { steps, wildcards, withClaims } from '../lib/rewards';
+import { wildcards } from '../lib/rewards';
 import { actions, biometricSupport, enableBiometric, getState, lock } from '../lib/store';
 import type { HabitRun } from '../lib/engine';
 import type { AppState, Mark, Settings } from '../lib/types';
@@ -37,7 +38,7 @@ interface Props {
   hasBio: boolean;
   selected: ISODate;
   onSelect: (d: ISODate) => void;
-  onGo: (tab: 'premios' | 'analisis') => void;
+  onGo: (tab: 'analisis') => void;
   onBackup: () => void;
 }
 
@@ -53,7 +54,6 @@ export function TodayScreen({ state, today, hasBio, selected, onSelect, onGo, on
   const next = nextMilestone(st.run, s.cycleLength);
   const prevStep = next ? next - STEP : s.cycleLength;
   const pct = next ? Math.round(((st.run - prevStep) / STEP) * 100) : 100;
-  const nextStep = next ? withClaims(steps(s, st.best), state).find((x) => x.day === next) : undefined;
   const yesterday = addDays(today, -1);
   const rec = state.days[selected];
   const clean = isClean(state.days, selected, s.habits);
@@ -83,10 +83,10 @@ export function TodayScreen({ state, today, hasBio, selected, onSelect, onGo, on
       celebrate('week');
       haptic([20, 60, 20, 60, 40]);
       toast(`¡Insignia ${tiers[tiers.length - 1]}! ${BADGE_PCT} % limpio en 2 semanas.`, 'reward');
-    } else if (now.best > was.best && now.best % STEP === 0) {
+    } else if (now.best > was.best && milestones(s.cycleLength).includes(now.best)) {
       celebrate('week');
       haptic([20, 60, 20, 60, 40]);
-      toast(`¡Escalón de ${now.best} días! Mira tu premio en Premios.`, 'reward');
+      toast(`¡Meta de ${now.best} días de racha! Suma 3 ⭐ en Val Q.`, 'reward');
     } else if (!wasClean && isClean(after.days, selected, s.habits)) {
       celebrate('day');
       haptic([15, 40, 15]);
@@ -99,7 +99,7 @@ export function TodayScreen({ state, today, hasBio, selected, onSelect, onGo, on
   let pill: { text: string; cls: string } | null = null;
   if (selected === today && phase === 'active') {
     if (st.run > 0 && st.run % STEP === 0 && isClean(state.days, today, s.habits)) {
-      pill = { text: `Escalón de ${st.run} días. Tu premio te espera en Premios.`, cls: 'win' };
+      pill = { text: `¡${st.run} días de racha! Lo estás logrando.`, cls: 'win' };
     } else if (st.misses === 1 && !isClean(state.days, today, s.habits)) {
       pill = hasFail(state.days, yesterday, s.habits)
         ? { text: 'Ayer hubo una caída. Hoy no se negocia: dos seguidas reinician la racha.', cls: '' }
@@ -143,8 +143,6 @@ export function TodayScreen({ state, today, hasBio, selected, onSelect, onGo, on
         </div>
       )}
 
-      <GoalCard state={state} today={today} onOpen={() => onGo('premios')} />
-
       <button type="button" className="urge-btn" onClick={() => setUrge(true)}>
         <Icon name="lifebuoy" size={22} /> SOS · ¿antojo?
       </button>
@@ -155,7 +153,7 @@ export function TodayScreen({ state, today, hasBio, selected, onSelect, onGo, on
       <WhatsNewBanner onOpen={() => setHelp(true)} />
 
       {phase === 'before' ? (
-        <BeforeStart s={s} today={today} onGoRewards={() => onGo('premios')} />
+        <BeforeStart s={s} today={today} />
       ) : (
         <>
           {needsBackup(state, today) && (
@@ -213,16 +211,8 @@ export function TodayScreen({ state, today, hasBio, selected, onSelect, onGo, on
             </div>
             <div className="meta-row">
               <span>Mejor racha: {st.best}</span>
-              <span>{next ? `Escalón ${next} · faltan ${next - st.run}` : 'Llegaste al último escalón'}</span>
+              <span>{next ? `Meta: ${next} días · faltan ${next - st.run}` : 'Llegaste a la meta del ciclo'}</span>
             </div>
-            {nextStep && (
-              <div className="meta-row" style={{ color: 'var(--text)' }}>
-                <span>
-                  <Icon name={nextStep.kind === 'prize' ? 'gift' : 'sparkles'} size={14} />{' '}
-                  {nextStep.kind === 'prize' ? nextStep.prize.name : nextStep.keys.length > 1 ? 'Cofre doble' : 'Cofre sorpresa'}
-                </span>
-              </div>
-            )}
             {pill && <div className={`pill ${pill.cls}`}>{pill.text}</div>}
             {editable && !clean && wild.available > 0 && (
               <button
@@ -247,8 +237,10 @@ export function TodayScreen({ state, today, hasBio, selected, onSelect, onGo, on
 
 
 
-          <SectionTitle aside={`${okCount(state.days, selected, s.habits)}/${s.habits.length} limpios`}>Tu día</SectionTitle>
+          <SectionTitle aside={`${okCount(state.days, selected, s.habits)}/${habitsOn(s.habits, selected).length} limpios`}>Tu día</SectionTitle>
           {s.habits.map((h, i) => {
+            // 2.12: un hábito que agregaste después no aparece en los días de antes (no contaba).
+            if (!habitActive(h, selected)) return null;
             const m = markOf(state.days, selected, h.id);
             const chosen = rec?.triggers?.[h.id] ?? [];
             const r = runs[i];
@@ -301,20 +293,11 @@ export function TodayScreen({ state, today, hasBio, selected, onSelect, onGo, on
             );
           })}
 
-          <MoodPicker
-            value={rec?.mood}
-            disabled={!editable}
-            onChange={(m) => {
-              actions.setMood(selected, m);
-              haptic(8);
-            }}
-          />
-
           <p className="fine">Marca cada noche antes de las 23:00. Una caída es información, no un fracaso: anota qué la disparó.</p>
         </>
       )}
 
-      {help && <HowItWorks s={s} onClose={() => setHelp(false)} />}
+      {help && <HowItWorks onClose={() => setHelp(false)} />}
       {urge && (
         <UrgeOverlay
           state={state}
@@ -398,19 +381,16 @@ function BioPromo() {
   );
 }
 
-function BeforeStart({ s, today, onGoRewards }: { s: Settings; today: ISODate; onGoRewards: () => void }) {
+function BeforeStart({ s, today }: { s: Settings; today: ISODate }) {
   const left = diffDays(today, s.startDate);
   return (
     <section className="card" style={{ marginTop: 12 }}>
       <div className="card-title">Empieza el {formatLong(s.startDate)}</div>
-      <p>{left === 1 ? 'Falta 1 día.' : `Faltan ${left} días.`} Revisa tus premios: uno cada 7 días de racha, pagado con lo que dejas de gastar.</p>
-      <button type="button" className="btn primary block" style={{ marginTop: 14 }} onClick={onGoRewards}>
-        <Icon name="gift" size={18} /> Ver mis premios
-      </button>
+      <p>{left === 1 ? 'Falta 1 día.' : `Faltan ${left} días.`} Revisa tus hábitos y tus planes en Ajustes.</p>
       <button
         type="button"
-        className="btn block"
-        style={{ marginTop: 8 }}
+        className="btn primary block"
+        style={{ marginTop: 14 }}
         onClick={() => {
           actions.setStartDate(today);
           toast('Tu ciclo empieza hoy.', 'success');
@@ -424,7 +404,7 @@ function BeforeStart({ s, today, onGoRewards }: { s: Settings; today: ISODate; o
 
 /** El color de cada hábito: el mismo que lo identifica (sin nombre) en el widget de Rachas. */
 export function habitColor(index: number): string {
-  return `var(--h${(index % 6) + 1})`;
+  return `var(--h${(index % 10) + 1})`;
 }
 
 /** Racha y % de un hábito: días seguidos sin caer en él y qué tan seguido lo cumples en el ciclo. */

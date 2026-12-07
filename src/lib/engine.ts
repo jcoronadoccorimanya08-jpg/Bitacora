@@ -6,7 +6,9 @@
  * - Dos días seguidos sin día limpio reinician la racha a 0.
  * - Hoy, mientras no esté completo y no tenga caídas, todavía no cuenta.
  * - Un día pasado sin marcar cuenta como no limpio.
- * - Escalón cada 7 días de racha (7, 14, 21… hasta el final del ciclo), cada uno con su premio.
+ * - 2.12: un hábito agregado con el ciclo en marcha cuenta desde su `since`: los días de antes no cambian.
+ * - Escalones de la racha (3, 7, 14… días): desde la 2.12 ya no hay premios (viven en Val Q), pero cada escalón que
+ *   alcanza tu mejor racha sigue dando +3 ⭐ para Val Q.
  */
 import { FIRST_STEP, STEP } from './config';
 import { addDays, diffDays, maxDate, minDate, rangeDates, weekday, type ISODate } from './dates';
@@ -44,22 +46,48 @@ export function markOf(days: Days, date: ISODate, habitId: string): Mark | undef
   return days[date]?.states?.[habitId];
 }
 
+/** ¿Ese día ya cuenta el hábito? (2.12: uno agregado con el ciclo en marcha, desde su `since`). */
+export function habitActive(h: Habit, date: ISODate): boolean {
+  return !h.since || date >= h.since;
+}
+
+/** Los hábitos que cuentan ese día. */
+export function habitsOn(habits: Habit[], date: ISODate): Habit[] {
+  return habits.some((h) => h.since) ? habits.filter((h) => habitActive(h, date)) : habits;
+}
+
 export function okCount(days: Days, date: ISODate, habits: Habit[]): number {
-  return habits.filter((h) => markOf(days, date, h.id) === 'ok').length;
+  return habitsOn(habits, date).filter((h) => markOf(days, date, h.id) === 'ok').length;
 }
 
 export function hasFail(days: Days, date: ISODate, habits: Habit[]): boolean {
-  return habits.some((h) => markOf(days, date, h.id) === 'fail');
+  return habitsOn(habits, date).some((h) => markOf(days, date, h.id) === 'fail');
 }
 
 export function isClean(days: Days, date: ISODate, habits: Habit[]): boolean {
-  return Boolean(days[date]?.wildcard) || (habits.length > 0 && okCount(days, date, habits) === habits.length);
+  const on = habitsOn(habits, date);
+  return Boolean(days[date]?.wildcard) || (on.length > 0 && okCount(days, date, on) === on.length);
 }
 
 /** Porcentaje de hábitos limpios de un día (un día salvado con comodín vale 100). */
 export function dayPct(days: Days, date: ISODate, habits: Habit[]): number {
   if (days[date]?.wildcard) return 100;
-  return habits.length ? (okCount(days, date, habits) / habits.length) * 100 : 0;
+  const on = habitsOn(habits, date);
+  return on.length ? (okCount(days, date, on) / on.length) * 100 : 0;
+}
+
+/**
+ * Desde cuándo cuenta un hábito que agregas hoy (2.12): hoy, o mañana si hoy ya está limpio (para no quitártelo).
+ * Antes del ciclo (o el día 1 sin marcar) cuenta desde el inicio. Con el ciclo terminado no toca sus días:
+ * cuenta desde hoy, y al empezar un ciclo nuevo cuenta desde el primer día.
+ */
+export function sinceForNew(s: Settings, days: Days, today: ISODate): ISODate | undefined {
+  const phase = cyclePhase(s, today);
+  if (phase === 'before') return undefined;
+  if (phase === 'finished') return today;
+  const clean = isClean(days, today, s.habits);
+  if (today <= s.startDate && !clean) return undefined;
+  return clean ? addDays(today, 1) : today;
 }
 
 export function dayState(s: Cycle, days: Days, habits: Habit[], date: ISODate, today: ISODate): DayState {
@@ -84,8 +112,8 @@ export function streakStats(s: Settings, days: Days, today: ISODate): StreakStat
   let best = 0;
   let misses = 0;
   if (ref < s.startDate) return { run, best, misses };
-  const H = s.habits.length;
   for (const d of rangeDates(s.startDate, ref)) {
+    const H = habitsOn(s.habits, d).length;
     const n = okCount(days, d, s.habits);
     const saved = Boolean(days[d]?.wildcard);
     if (d === today && !saved && n < H && !hasFail(days, d, s.habits)) continue; // hoy todavía se puede completar
@@ -110,11 +138,11 @@ export function starDays(s: Settings, days: Days, today: ISODate): Record<ISODat
   const ref = lastPlayableDay(s, today);
   if (ref < s.startDate) return out;
   const steps = milestones(s.cycleLength);
-  const H = s.habits.length;
   let run = 0;
   let best = 0;
   let misses = 0;
   for (const d of rangeDates(s.startDate, ref)) {
+    const H = habitsOn(s.habits, d).length;
     const n = okCount(days, d, s.habits);
     const saved = Boolean(days[d]?.wildcard);
     if (d === today && !saved && n < H && !hasFail(days, d, s.habits)) continue; // hoy todavía se puede completar
@@ -176,9 +204,10 @@ export interface HabitStat {
 
 export function habitStats(s: Settings, days: Days, dates: ISODate[]): HabitStat[] {
   return s.habits.map((habit) => {
-    const ok = dates.filter((d) => markOf(days, d, habit.id) === 'ok').length;
-    const fail = dates.filter((d) => markOf(days, d, habit.id) === 'fail').length;
-    return { habit, ok, fail, counted: dates.length, pct: dates.length ? Math.round((ok / dates.length) * 100) : 0 };
+    const mine = dates.filter((d) => habitActive(habit, d));
+    const ok = mine.filter((d) => markOf(days, d, habit.id) === 'ok').length;
+    const fail = mine.filter((d) => markOf(days, d, habit.id) === 'fail').length;
+    return { habit, ok, fail, counted: mine.length, pct: mine.length ? Math.round((ok / mine.length) * 100) : 0 };
   });
 }
 
@@ -214,6 +243,7 @@ export function habitRuns(s: Settings, days: Days, today: ISODate): HabitRun[] {
     let ok = 0;
     let counted = 0;
     for (const d of played) {
+      if (!habitActive(habit, d)) continue; // 2.12: todavía no lo tenías
       const pending = d === today && markOf(days, d, habit.id) === undefined && !days[d]?.wildcard;
       if (pending) continue; // hoy todavía se puede marcar
       counted++;
@@ -348,22 +378,6 @@ export function weeklyPcts(s: Settings, days: Days, today: ISODate): Record<ISOD
   for (const w of cycleWeeks(s)) {
     const p = weekPct(s, days, w.index, today);
     if (p !== null) out[w.start] = Math.round(p * 10) / 10;
-  }
-  return out;
-}
-
-export interface MoodStat {
-  mood: 1 | 2 | 3 | 4 | 5;
-  days: number;
-  avgPct: number;
-}
-
-/** Cuántos días marcaste cada ánimo y tu porcentaje limpio promedio esos días. */
-export function moodStats(s: Settings, days: Days, dates: ISODate[]): MoodStat[] {
-  const out: MoodStat[] = [];
-  for (const mood of [5, 4, 3, 2, 1] as const) {
-    const list = dates.filter((d) => days[d]?.mood === mood);
-    if (list.length) out.push({ mood, days: list.length, avgPct: list.reduce((a, d) => a + dayPct(days, d, s.habits), 0) / list.length });
   }
   return out;
 }

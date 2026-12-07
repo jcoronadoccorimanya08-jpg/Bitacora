@@ -1,11 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
 import { MOVE_IDEAS, URGE_MINUTES } from '../lib/config';
 import { type ISODate } from '../lib/dates';
-import { streakStats } from '../lib/engine';
+import { nextMilestone, streakStats } from '../lib/engine';
 import { haptic } from '../lib/feedback';
 import { actions } from '../lib/store';
-import { grandStatus, nextPrize, steps, withClaims } from '../lib/rewards';
-import { teamFor } from '../lib/team';
 import type { AppState } from '../lib/types';
 import { Icon } from './Icon';
 
@@ -28,8 +26,7 @@ export function UrgeOverlay({ state, today, onClose, onDone }: { state: AppState
   const withPhrase = useMemo(() => s.habits.filter((h) => h.phrase.trim()), [s.habits]);
   const [pick, setPick] = useState(withPhrase[0]?.id ?? '');
   const st = streakStats(s, state.days, today);
-  const g = grandStatus(s, state, today, teamFor(s, state.days, today).victories);
-  const prize = nextPrize(withClaims(steps(s, st.best), state));
+  const next = nextMilestone(st.run, s.cycleLength);
 
   useEffect(() => {
     const id = window.setInterval(() => setNow(Date.now()), 250);
@@ -127,25 +124,11 @@ export function UrgeOverlay({ state, today, onClose, onDone }: { state: AppState
           </div>
         )}
 
-        {s.grand && g.kind !== 'none' && g.kind !== 'claimed' ? (
-          <div className="urge-prize">
-            <span className="goal-eyebrow">Estás construyendo esto</span>
-            <b>{s.grand.name}</b>
-            <span>
-              {g.kind === 'available'
-                ? '¡Ya lo puedes reclamar!'
-                : g.daysLeft > 0
-                  ? `Faltan ${g.daysLeft} ${g.daysLeft === 1 ? 'día' : 'días'}${g.required ? ` · ${g.victories} de ${g.required} semanas victoriosas` : ''}`
-                  : `${g.victories} de ${g.required} semanas victoriosas`}
-            </span>
-          </div>
-        ) : prize ? (
-          <div className="urge-prize">
-            <span className="goal-eyebrow">Tu próximo premio</span>
-            <b>{prize.prize.name}</b>
-            <span>Día {prize.day} de racha · te faltan {Math.max(0, prize.day - st.run)}</span>
-          </div>
-        ) : null}
+        <div className="urge-prize">
+          <span className="goal-eyebrow">Estás construyendo esto</span>
+          <b>{st.run === 0 ? 'Hoy empieza tu racha' : st.run === 1 ? '1 día de racha' : `${st.run} días de racha`}</b>
+          <span>{next ? `Tu meta: ${next} días · te faltan ${next - st.run}` : 'Llegaste a la meta del ciclo'}</span>
+        </div>
 
         <div className="breath" aria-live="polite">
           <div>

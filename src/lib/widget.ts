@@ -1,15 +1,14 @@
 /**
  * Puente con el widget de Android (app «Rachas»). Solo funciona cuando Bitácora se abre desde esa app:
  * Chrome le entrega a la página un canal (postMessage con un MessagePort) y por ahí le mandamos un resumen
- * de SOLO números, sin nombres de hábitos ni premios (el widget de Bitácora es discreto). Si no hay app nativa,
+ * de SOLO números, sin nombres de hábitos (el widget de Bitácora es discreto). Si no hay app nativa,
  * no pasa nada.
  */
 import { useSyncExternalStore } from 'react';
 import { badgeBlocks, earnedTiers } from './badges';
 import { STEP } from './config';
 import { addDays, maxDate, minDate, rangeDates, type ISODate } from './dates';
-import { cycleEnd, cyclePhase, cycleWeeks, dayNumber, dayPct, habitRuns, isClean, lastPlayableDay, markOf, nextMilestone, streakStats } from './engine';
-import { steps } from './rewards';
+import { cycleEnd, cyclePhase, cycleWeeks, dayNumber, dayPct, habitRuns, habitsOn, isClean, lastPlayableDay, markOf, nextMilestone, streakStats } from './engine';
 import type { Accent, AppState } from './types';
 import { sendToRojo } from './rojo';
 
@@ -41,10 +40,14 @@ export interface WidgetFrame {
   /** Horas recuperadas (savedBs queda en 0: ya no se muestra dinero). */
   savedBs: number;
   horas: number;
-  /** Días de racha que faltan para el próximo escalón, y si es premio o cofre (sin el nombre). */
+  /** Días de racha que faltan para la próxima meta (3, 7, 14… días). */
   nextStep: number | null;
+  /**
+   * Hasta la 2.11 decía si la meta traía premio o cofre. Desde la 2.12 los premios viven en Val Q:
+   * va siempre en null (se sigue mandando para que una app «Rachas» vieja no se confunda).
+   */
   nextKind: 'premio' | 'cofre' | null;
-  /** Cada cuántos días de racha hay un escalón. */
+  /** Cada cuántos días de racha hay una meta. */
   step: number;
   /** Insignias ganadas en el ciclo (1 = Bronce … 6 = Leyenda). */
   badges: number;
@@ -85,7 +88,6 @@ export function buildWidgetFrame(state: AppState, today: ISODate): WidgetFrame {
   const weeks = cycleWeeks(s);
   const wk = phase === 'before' ? weeks[0] : weeks.find((w) => ref >= w.start && ref <= w.end);
   const next = nextMilestone(st.run, s.cycleLength);
-  const stepInfo = next ? steps(s, st.best).find((x) => x.day === next) : undefined;
   return {
     today,
     dayNumber: phase === 'before' ? 0 : Math.min(s.cycleLength, dayNumber(s.startDate, today)),
@@ -95,7 +97,7 @@ export function buildWidgetFrame(state: AppState, today: ISODate): WidgetFrame {
     best: st.best,
     todayPct: active ? Math.round(dayPct(state.days, today, s.habits)) : 0,
     todayWon: active && isClean(state.days, today, s.habits),
-    todayDone: active && (Boolean(state.days[today]?.wildcard) || s.habits.every((h) => markOf(state.days, today, h.id) !== undefined)),
+    todayDone: active && (Boolean(state.days[today]?.wildcard) || habitsOn(s.habits, today).every((h) => markOf(state.days, today, h.id) !== undefined)),
     days,
     week: wk
       ? {
@@ -109,7 +111,7 @@ export function buildWidgetFrame(state: AppState, today: ISODate): WidgetFrame {
     // 2.10: ya no se muestra lo «recuperado» (pedido de la persona): va en 0 y el widget no lo muestra.
     horas: 0,
     nextStep: next === null ? null : next - st.run,
-    nextKind: stepInfo ? (stepInfo.kind === 'prize' ? 'premio' : 'cofre') : null,
+    nextKind: null,
     step: STEP,
     badges: earnedTiers(badgeBlocks(s, state.days, today)).length,
     habits: habitRuns(s, state.days, today).map((r) => ({ s: r.run, p: r.pct, t: r.today === 'ok' ? 1 : r.today === 'fail' ? 2 : 0 })),

@@ -20,10 +20,10 @@ import {
   toB64,
 } from './crypto';
 import { todayISO, type ISODate } from './dates';
+import { sinceForNew } from './engine';
 import { summarizeCycle } from './history';
-import { chestFromRoll } from './rewards';
 import { sanitizeState, slugId } from './sanitize';
-import type { Accent, AppState, Chest, DayRecord, GrandPrize, Habit, HabitValue, Mark, Milestone, Mood, Settings, TextSize } from './types';
+import type { Accent, AppState, DayRecord, GrandPrize, Habit, HabitValue, Mark, Milestone, Settings, TextSize } from './types';
 import { deleteVault, readVault, removeLegacyVault, requestPersistence, writeVault, type LockRecord, type VaultRecord } from './vault';
 
 export type Phase = 'loading' | 'setup' | 'locked' | 'unlocked';
@@ -343,6 +343,10 @@ function update(fn: (s: AppState) => AppState) {
   if (!snap.state) return;
   commit(fn(snap.state));
 }
+/** Hoy (en modo prueba, la fecha simulada). */
+function nowDay(): ISODate {
+  return snap.test?.date ?? todayISO();
+}
 function updateSettings(fn: (s: Settings) => Settings) {
   update((st) => ({ ...st, settings: fn(st.settings) }));
 }
@@ -394,15 +398,6 @@ export const actions = {
     });
   },
 
-  setMood(date: ISODate, mood: Mood | null) {
-    update((st) => {
-      const next = { ...dayOf(st, date), updatedAt: new Date().toISOString() };
-      if (mood) next.mood = mood;
-      else delete next.mood;
-      return { ...st, days: { ...st.days, [date]: next } };
-    });
-  },
-
   useWildcard(date: ISODate) {
     update((st) => ({ ...st, days: { ...st.days, [date]: { ...dayOf(st, date), wildcard: true, updatedAt: new Date().toISOString() } } }));
   },
@@ -415,20 +410,6 @@ export const actions = {
       void _w;
       return { ...st, days: { ...st.days, [date]: rest } };
     });
-  },
-
-  /** Reclama un premio: el escalón ('7', '14', …) o el gran premio ('grand'). Su precio sale de tu ahorro. */
-  claim(key: string, price: number) {
-    update((st) => (st.claims[key] ? st : { ...st, claims: { ...st.claims, [key]: { claimedAt: new Date().toISOString(), price: Math.max(0, Math.round(price)) } } }));
-  },
-
-  openChest(key: string): Chest | null {
-    const st = snap.state;
-    if (!st || st.chests[key]) return null;
-    const roll = crypto.getRandomValues(new Uint32Array(1))[0]! / 2 ** 32;
-    const chest = { outcome: chestFromRoll(roll), openedAt: new Date().toISOString() };
-    commit({ ...st, chests: { ...st.chests, [key]: chest } });
-    return chest;
   },
 
   /** SOS: lo pasaste (suma un antojo vencido) o caíste (sin culpa). Queda en el mapa de disparadores. */
@@ -468,7 +449,14 @@ export const actions = {
   },
 
   restartCycle(startDate: ISODate) {
-    update((st) => ({ ...archive(st), settings: { ...st.settings, startDate }, claims: {}, chests: {} }));
+    // En un ciclo nuevo todos tus hábitos cuentan desde el primer día.
+    const habits = (list: Habit[]) =>
+      list.map((h) => {
+        const { since: _since, ...rest } = h;
+        void _since;
+        return rest;
+      });
+    update((st) => ({ ...archive(st), settings: { ...st.settings, startDate, habits: habits(st.settings.habits) }, claims: {}, chests: {} }));
   },
 
   setTheme(theme: Settings['theme']) {
@@ -501,17 +489,6 @@ export const actions = {
     updateSettings((s) => ({ ...s, partyBonus: Math.max(0, Math.round(bs)) }));
   },
 
-  setGrand(grand: GrandPrize | null) {
-    updateSettings((s) => ({ ...s, grand }));
-  },
-
-  setMilestone(day: number, prize: { name: string; price: number } | null) {
-    updateSettings((s) => {
-      const rest = s.milestones.filter((m) => m.day !== day);
-      return { ...s, milestones: (prize ? [...rest, { day, ...prize }] : rest).sort((a, b) => a.day - b.day) };
-    });
-  },
-
   updateHabit(id: string, patch: Partial<Omit<Habit, 'id' | 'value'>>) {
     updateSettings((s) => ({ ...s, habits: s.habits.map((h) => (h.id === id ? { ...h, ...patch } : h)) }));
   },
@@ -529,20 +506,30 @@ export const actions = {
     }));
   },
 
+  /**
+   * Agrega un hábito (hasta MAX_HABITS). Con el ciclo en marcha cuenta desde hoy (o desde mañana si hoy ya está
+   * limpio): tus días pasados y tu racha no cambian (2.12).
+   */
   addHabit(name: string) {
     const clean = name.trim().slice(0, 60);
     if (!clean) return;
-    updateSettings((s) => {
-      if (s.habits.length >= MAX_HABITS) return s;
-      return { ...s, habits: [...s.habits, { ...NEW_HABIT, id: slugId(clean, new Set(s.habits.map((h) => h.id))), name: clean }] };
+    update((st) => {
+      const s = st.settings;
+      if (s.habits.length >= MAX_HABITS) return st;
+      const since = sinceForNew(s, st.days, nowDay());
+      const h: Habit = { ...NEW_HABIT, id: slugId(clean, new Set(s.habits.map((x) => x.id))), name: clean, ...(since ? { since } : {}) };
+      return { ...st, settings: { ...s, habits: [...s.habits, h] } };
     });
   },
 
-  /** Agrega una sugerencia con su pregunta, botones y frase (un toque en Ajustes). */
+  /** Agrega una sugerencia con su pregunta, botones y frase (un toque en Ajustes). Cuenta desde hoy, como addHabit. */
   addHabitTemplate(t: HabitTemplate) {
-    updateSettings((s) => {
-      if (s.habits.length >= MAX_HABITS || s.habits.some((h) => h.name.toLowerCase() === t.name.toLowerCase())) return s;
-      return { ...s, habits: [...s.habits, { ...structuredClone(t), id: slugId(t.name, new Set(s.habits.map((h) => h.id))) }] };
+    update((st) => {
+      const s = st.settings;
+      if (s.habits.length >= MAX_HABITS || s.habits.some((h) => h.name.toLowerCase() === t.name.toLowerCase())) return st;
+      const since = sinceForNew(s, st.days, nowDay());
+      const h: Habit = { ...structuredClone(t), id: slugId(t.name, new Set(s.habits.map((x) => x.id))), ...(since ? { since } : {}) };
+      return { ...st, settings: { ...s, habits: [...s.habits, h] } };
     });
   },
 

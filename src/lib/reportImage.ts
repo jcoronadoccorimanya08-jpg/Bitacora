@@ -4,9 +4,8 @@
  */
 import { STEP } from './config';
 import { addDays, formatRange, minDate, rangeDates, todayISO, type ISODate } from './dates';
-import { cleanDaysIn, cycleEnd, cyclePhase, dailySeries, dayNumber, lastPlayableDay, milestones, savings, streakStats, weekPct } from './engine';
+import { cleanDaysIn, cycleEnd, cyclePhase, dailySeries, dayNumber, lastPlayableDay, milestones, nextMilestone, savings, streakStats, weekPct } from './engine';
 import { formatHours } from './report';
-import { grandStatus, nextPrize, steps, withClaims } from './rewards';
 import type { AppState } from './types';
 
 const W = 1080;
@@ -40,8 +39,7 @@ export async function renderReportImage(state: AppState, today: ISODate, victori
   const st = streakStats(s, state.days, today);
   const sv = savings(s, state.days, today);
   const series = dailySeries(s, state.days, today);
-  const prize = nextPrize(withClaims(steps(s, st.best), state));
-  const grand = grandStatus(s, state, today, victories);
+  const next = nextMilestone(st.run, s.cycleLength);
 
   const bgTop = '#14201c';
   const bgBottom = '#070b0a';
@@ -188,21 +186,20 @@ export async function renderReportImage(state: AppState, today: ISODate, victori
     [`${st.best}`, 'mejor racha', text],
   ]);
 
-  // Escalones: un punto cada 7 días de racha
+  // Metas de racha: 3, 7, 14… días (desde la 2.12 ya no hay premios en Bitácora)
   const ms = milestones(s.cycleLength);
   const ey = 1085;
   ctx.fillStyle = muted;
   ctx.font = `700 26px ${font}`;
-  ctx.fillText('ESCALONES', P, ey);
+  ctx.fillText('METAS DE RACHA', P, ey);
   const gap = (W - P * 2) / Math.max(1, ms.length - 1);
   ms.forEach((m, i) => {
     const x = P + i * gap;
     const y = ey + 50;
     const done = st.best >= m;
-    const hasPrize = s.milestones.some((x) => x.day === m);
     ctx.beginPath();
     ctx.arc(x, y, done ? 17 : 13, 0, Math.PI * 2);
-    ctx.fillStyle = done ? (hasPrize ? gold : accent) : 'rgba(255,255,255,0.1)';
+    ctx.fillStyle = done ? accent : 'rgba(255,255,255,0.1)';
     ctx.fill();
     ctx.fillStyle = done ? text : muted;
     ctx.font = `600 20px ${font}`;
@@ -216,12 +213,11 @@ export async function renderReportImage(state: AppState, today: ISODate, victori
   ctx.fillRect(0, H - 120, W, 120);
   ctx.fillStyle = text;
   ctx.font = `700 30px ${font}`;
-  const foot =
-    s.grand && grand.kind === 'locked' && grand.daysLeft > 0
-      ? `Gran premio: ${s.grand.name} · ${grand.required ? `${grand.victories}/${grand.required} semanas victoriosas` : `faltan ${grand.daysLeft} días`}`
-      : prize
-        ? `Próximo premio: día ${prize.day} · ${prize.prize.name}`
-        : 'Un día limpio a la vez.';
+  const foot = next
+    ? `Próxima meta: ${next} días de racha · faltan ${next - st.run}`
+    : victories > 0
+      ? `${victories} ${victories === 1 ? 'semana victoriosa' : 'semanas victoriosas'} con Val Q`
+      : 'Un día limpio a la vez.';
   ctx.fillText(foot.length > 52 ? `${foot.slice(0, 51)}…` : foot, P, H - 64);
   ctx.fillStyle = muted;
   ctx.font = `500 24px ${font}`;

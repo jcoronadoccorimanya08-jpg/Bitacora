@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { rangeDates } from '../src/lib/dates';
 import { badgeBlocks, earnedTiers } from '../src/lib/badges';
-import { moodStats, type Days } from '../src/lib/engine';
+import type { Days } from '../src/lib/engine';
 import { sanitizeState } from '../src/lib/sanitize';
 import { initialState } from '../src/lib/store';
 import type { Habit } from '../src/lib/types';
@@ -48,20 +48,8 @@ describe('insignias cada 2 semanas', () => {
   });
 });
 
-describe('ánimo del día', () => {
-  it('promedia tu porcentaje limpio según el ánimo', () => {
-    const days: Days = {
-      '2026-11-08': { states: { a: 'ok', b: 'ok' }, triggers: {}, mood: 4 },
-      '2026-11-09': { states: { a: 'ok', b: 'fail' }, triggers: {}, mood: 4 },
-      '2026-11-10': { states: { a: 'fail' }, triggers: {}, mood: 1 },
-    };
-    expect(moodStats(st.settings, days, rangeDates('2026-11-08', '2026-11-10'))).toEqual([
-      { mood: 4, days: 2, avgPct: 75 },
-      { mood: 1, days: 1, avgPct: 0 },
-    ]);
-  });
-
-  it('se valida al restaurar', () => {
+describe('ánimo del día (hasta la 2.11; desde la 2.12 vive en Val Q)', () => {
+  it('lo que ya marcaste se guarda y se valida al restaurar', () => {
     const back = sanitizeState({ ...st, days: { '2026-11-08': { states: {}, triggers: {}, mood: 3 }, '2026-11-09': { states: {}, triggers: {}, mood: 0 } } });
     expect(back?.days['2026-11-08']?.mood).toBe(3);
     expect(back?.days['2026-11-09']?.mood).toBeUndefined();

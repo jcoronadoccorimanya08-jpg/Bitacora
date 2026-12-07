@@ -8,7 +8,10 @@ export const STEP = 7;
 export const FIRST_STEP = 3;
 /** Ideas para moverte mientras pasa el antojo (genéricas: lo tuyo va en tus planes). */
 export const MOVE_IDEAS = ['Toma un vaso de agua fría 💧', 'Sal a caminar 5 minutos 🚶', 'Escríbele a alguien 💬', 'Haz 10 sentadillas 🏋️'];
-export const MAX_HABITS = 6;
+/** Hasta 10 hábitos (2.12; antes 6). */
+export const MAX_HABITS = 10;
+/** El máximo de las versiones hasta la 2.11: una de ellas en la tablet corta los demás al sincronizar (ver compat.ts). */
+export const OLD_MAX_HABITS = 6;
 export const MAX_TRIGGERS = 14;
 export const AUTOLOCK_OPTIONS = [0, 1, 5] as const;
 /** Minutos del temporizador de urgencia: el antojo pasa. */

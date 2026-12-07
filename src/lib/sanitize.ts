@@ -55,6 +55,8 @@ export function sanitizeHabits(v: unknown): Habit[] {
     };
     const value = habitValue(item.value);
     if (value) h.value = value;
+    // 2.12: desde cuándo cuenta (agregado con el ciclo en marcha).
+    if (isValidISODate(item.since)) h.since = item.since;
     out.push(h);
     if (out.length >= MAX_HABITS) break;
   }

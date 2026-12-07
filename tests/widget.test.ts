@@ -35,14 +35,14 @@ describe('resumen para el widget (discreto)', () => {
 });
 
 describe('widget v2 (discreto)', () => {
-  it('ahorro, próximo escalón sin nombre y color', () => {
+  it('ahorro, próxima meta (sin premios desde la 2.12) y color', () => {
     const habits: Habit[] = [{ ...H[0]!, value: { kind: 'bs', amount: 10 } }, { ...H[1]!, value: { kind: 'horas', amount: 1 } }];
     const st = initialState({ startDate: START, habits, milestones: [{ day: 7, name: 'Premio privado', price: 50 }] });
     for (const d of rangeDates('2026-11-09', '2026-11-11')) st.days[d] = { states: { a: 'ok', b: 'ok' }, triggers: {} };
     const p = buildWidgetPayload(st, '2026-11-11');
     // Sin dinero: el widget ya no recibe Bs.
     // 2.10: tampoco se muestra lo «recuperado».
-    expect(p).toMatchObject({ savedBs: 0, horas: 0, nextStep: 4, nextKind: 'premio', accent: 'verde' });
+    expect(p).toMatchObject({ savedBs: 0, horas: 0, nextStep: 4, nextKind: null, accent: 'verde' });
     expect(JSON.stringify(p)).not.toContain('privado');
   });
 });

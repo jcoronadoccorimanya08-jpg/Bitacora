@@ -122,8 +122,8 @@ export function Setup({ today, updateBanner }: { today: ISODate; updateBanner?: 
               <Icon name="gift" />
             </span>
             <div>
-              <b>Un premio cada 7 días</b>
-              <span>Premios que reclamas al llegar a cada escalón y cofres sorpresa con comodines.</span>
+              <b>Estrellas para tus premios</b>
+              <span>Cada día limpio suma una ⭐ en Val Q, donde eliges y reclamas tus premios.</span>
             </div>
           </li>
           <li>
@@ -199,14 +199,6 @@ export function Setup({ today, updateBanner }: { today: ISODate; updateBanner?: 
             ))}
           </ol>
         )}
-        {extras && (extras.milestones.length > 0 || extras.grand) && (
-          <p className="fine" style={{ textAlign: 'left' }}>
-            {extras.milestones.length ? `${extras.milestones.length} premios` : ''}
-            {extras.milestones.length && extras.grand ? ' · ' : ''}
-            {extras.grand ? `gran premio: ${extras.grand.name}` : ''}
-            {extras.partyBonus ? ' · «Dije no a una fiesta»' : ''}
-          </p>
-        )}
         {habits.length < MAX_HABITS && (
           <>
             <div className="sug">
@@ -271,7 +263,7 @@ export function Setup({ today, updateBanner }: { today: ISODate; updateBanner?: 
         <div>
           <h1 className="onb-title">¿Cuándo empiezas?</h1>
           <p className="muted" style={{ marginTop: 6 }}>
-            Tu ciclo dura 90 días. Cada escalón cae cada 7 días de racha.
+            Tu ciclo dura 90 días. Tus metas de racha: 3 días y después cada 7.
           </p>
         </div>
         <section>

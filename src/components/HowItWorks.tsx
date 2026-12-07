@@ -1,24 +1,23 @@
 import { useEffect, useState } from 'react';
 import { BADGE_PCT, TIERS } from '../lib/badges';
-import { FIRST_STEP, STEP, URGE_MINUTES } from '../lib/config';
+import { FIRST_STEP, MAX_HABITS, STEP, URGE_MINUTES } from '../lib/config';
 import { OTHER_NAME, VICTORY_PCT } from '../lib/team';
-import type { Settings } from '../lib/types';
 import { Icon } from './Icon';
 
 /** Lo nuevo de esta versión (se muestra una vez después de actualizar). */
 export const WHATS_NEW = {
   version: __APP_VERSION__,
   items: [
-    '⭐ Cada día limpio suma 1 estrella (y cada escalón, 3) en la tienda de premios de Val Q. Solo viaja el número, nunca tus hábitos.',
-    '🆘 «SOS»: qué lo disparó, tu plan y 10 minutos con la ola. Al caer puedes escribir qué pasó.',
-    '🥉 El primer escalón llega a los 3 días (después, cada 7).',
+    `➕ Ahora puedes tener hasta ${MAX_HABITS} hábitos. Uno nuevo cuenta desde el día que lo agregas: tu racha y tus días pasados no cambian.`,
+    '🎁 Los premios, el gran premio y el ánimo del día ahora viven solo en Val Q. Cada día limpio te sigue sumando ⭐ allá.',
+    '🏅 Tus insignias ahora están en Análisis. Los comodines que ya tenías siguen en Hoy.',
   ],
 };
 
 const SEEN_KEY = 'bitacora.seen-version';
 
 /** Todas las reglas, con tus números actuales. */
-export function HowItWorks({ s, onClose }: { s: Settings; onClose: () => void }) {
+export function HowItWorks({ onClose }: { onClose: () => void }) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
     document.addEventListener('keydown', onKey);
@@ -43,6 +42,10 @@ export function HowItWorks({ s, onClose }: { s: Settings; onClose: () => void })
             <li>
               <b>Racha que perdona:</b> una caída suelta no rompe la racha, solo no suma. Dos días seguidos sin día limpio la reinician.
             </li>
+            <li>
+              Puedes tener hasta {MAX_HABITS} hábitos. Uno nuevo cuenta desde el día que lo agregas (desde mañana si hoy ya era un día limpio): no te quita la racha ni cambia tus
+              días pasados.
+            </li>
           </ul>
         </section>
 
@@ -50,36 +53,31 @@ export function HowItWorks({ s, onClose }: { s: Settings; onClose: () => void })
           <div className="card-title">Lo que recuperas</div>
           <ul>
             <li>Cada día limpio de un hábito suma lo que le pusiste: horas que recuperaste o días (por ejemplo, de mente clara). Aquí no se cuenta dinero.</li>
-            {s.partyBonus > 0 && (
-              <li>
-                <b>«Dije no a una fiesta»</b> queda anotado el día que lo tocas.
-              </li>
-            )}
             <li>Una caída no suma, pero tampoco te quita lo recuperado.</li>
           </ul>
         </section>
 
         <section className="card">
-          <div className="card-title">Escalones y premios</div>
+          <div className="card-title">Metas de racha y ⭐</div>
           <ul>
             <li>
-              El primer escalón llega a los {FIRST_STEP} días de racha y después cada {STEP}: un <b>premio</b>, que reclamas al llegar, o un <b>cofre sorpresa</b> (un comodín o una noche de
-              series). El último trae cofre doble.
+              Tu primera meta llega a los {FIRST_STEP} días de racha y después cada {STEP} días, hasta el final del ciclo.
             </li>
-            <li>Cuentan con tu mejor racha: si caes, lo ganado no se pierde.</li>
-            <li>El comodín sale de los cofres y salva un día malo para tu racha.</li>
+            <li>
+              Cada día limpio suma <b>1 ⭐</b> en {OTHER_NAME}, y cada meta que alcanza tu mejor racha suma <b>3 ⭐</b>. Allá eliges y reclamas tus premios y tu gran premio. Solo viaja
+              el número, nunca tus hábitos.
+            </li>
+            <li>Los comodines que ganaste antes siguen en Hoy: cada uno salva un día malo para tu racha.</li>
           </ul>
         </section>
 
         <section className="card">
-          <div className="card-title">Gran premio y semana victoriosa</div>
+          <div className="card-title">Semana victoriosa</div>
           <ul>
-            <li>Tu gran premio está siempre arriba en Hoy, con los días que faltan.</li>
             <li>
               Si el promedio de tu semana en Bitácora y en {OTHER_NAME} llega a <b>{VICTORY_PCT} %</b>, la semana es victoriosa.
-              {s.grand?.weeks ? ` Tu gran premio pide ${s.grand.weeks} semanas victoriosas.` : ''}
             </li>
-            <li>Las dos apps se pasan solo esos porcentajes, nunca tus hábitos. Ponles el mismo inicio de ciclo.</li>
+            <li>Las dos apps se pasan solo esos porcentajes y tus ⭐, nunca tus hábitos. Ponles el mismo inicio de ciclo.</li>
           </ul>
         </section>
 
@@ -89,18 +87,17 @@ export function HowItWorks({ s, onClose }: { s: Settings; onClose: () => void })
             <li>
               Cada bloque de 2 semanas con <b>{BADGE_PCT} % limpio</b> de promedio sube un nivel: {TIERS.join(', ')}.
             </li>
-            <li>Si un bloque no sale, no pierdes lo que ya ganaste: vas por el siguiente.</li>
+            <li>Si un bloque no sale, no pierdes lo que ya ganaste: vas por el siguiente. Las ves en Análisis.</li>
           </ul>
         </section>
 
         <section className="card">
-          <div className="card-title">Botón de urgencia y ánimo</div>
+          <div className="card-title">Botón SOS</div>
           <ul>
             <li>
-              Cuando llegue el antojo, toca <b>«SOS»</b>: eliges qué lo disparó, ves tu plan («si pasa esto, hago esto»), tu gran premio y tu racha, y respiras {URGE_MINUTES} minutos. El antojo sube, llega a su punto y
-              baja. Al final dices cómo terminó, sin culpa: todo va a tu mapa de disparadores.
+              Cuando llegue el antojo, toca <b>«SOS»</b>: eliges qué lo disparó, ves tu plan («si pasa esto, hago esto»), tu racha y tu próxima meta, y respiras {URGE_MINUTES} minutos. El antojo
+              sube, llega a su punto y baja. Al final dices cómo terminó, sin culpa: todo va a tu mapa de disparadores.
             </li>
-            <li>Marca tu ánimo con un toque. En Análisis ves cómo se relaciona con tus días limpios.</li>
           </ul>
         </section>
 

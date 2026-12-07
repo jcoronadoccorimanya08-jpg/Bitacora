@@ -2,16 +2,16 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { onToast, type ToastTone } from '../lib/feedback';
 import { Icon, type IconName } from './Icon';
 
-export type Tab = 'hoy' | 'premios' | 'analisis' | 'ajustes';
+/** 2.12: sin «Premios» (los premios viven solo en Val Q). */
+export type Tab = 'hoy' | 'analisis' | 'ajustes';
 
 const TABS: { id: Tab; label: string; icon: IconName }[] = [
   { id: 'hoy', label: 'Hoy', icon: 'today' },
-  { id: 'premios', label: 'Premios', icon: 'gift' },
   { id: 'analisis', label: 'Análisis', icon: 'chart' },
   { id: 'ajustes', label: 'Ajustes', icon: 'sliders' },
 ];
 
-export function BottomNav({ tab, onChange, rewardsPending }: { tab: Tab; onChange: (t: Tab) => void; rewardsPending: number }) {
+export function BottomNav({ tab, onChange }: { tab: Tab; onChange: (t: Tab) => void }) {
   return (
     <nav className="nav" aria-label="Secciones">
       <div className="nav-inner">
@@ -24,7 +24,6 @@ export function BottomNav({ tab, onChange, rewardsPending }: { tab: Tab; onChang
           >
             <span className="nav-icon">
               <Icon name={t.icon} />
-              {t.id === 'premios' && rewardsPending > 0 && <span className="nav-badge" aria-label={`${rewardsPending} por reclamar`} />}
             </span>
             {t.label}
           </button>

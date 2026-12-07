@@ -5,18 +5,16 @@ import { TestBar } from './components/TestBar';
 import { BottomNav, ToastHost, type Tab } from './components/ui';
 import { UpdateBanner, useServiceWorker } from './components/UpdateBanner';
 import { canShareFiles, downloadBackupText, serializeBackup, shareBackupText } from './lib/backup';
-import { lastPlayableDay, starDays, streakStats, weeklyPcts } from './lib/engine';
+import { lastPlayableDay, starDays, weeklyPcts } from './lib/engine';
 import { toast } from './lib/feedback';
 import { useMediaQuery, useToday } from './lib/hooks';
 import { applyLook, readLook, type Look } from './lib/look';
-import { claimable, grandStatus, pendingChests, steps, withClaims } from './lib/rewards';
 import { actions, currentBackup, getState, lock, onSaveError, useStore } from './lib/store';
-import { setTeamTest, teamFor, writeShare, writeStars } from './lib/team';
+import { setTeamTest, writeShare, writeStars } from './lib/team';
 import { buildWidgetPayload, sendWidget } from './lib/widget';
 import type { ISODate } from './lib/dates';
 import { InsightsScreen } from './screens/Insights';
 import { LockScreen } from './screens/Lock';
-import { RewardsScreen } from './screens/Rewards';
 import { SettingsScreen } from './screens/Settings';
 import { Setup } from './screens/Setup';
 import { TodayScreen } from './screens/Today';
@@ -115,8 +113,6 @@ export function App() {
   const s = state.settings;
   const playable = lastPlayableDay(s, today);
   const sel = today < s.startDate ? today : selected < s.startDate ? s.startDate : selected > playable ? playable : selected;
-  const list = withClaims(steps(s, streakStats(s, state.days, today).best), state);
-  const badge = claimable(list).length + pendingChests(list, state).length + (grandStatus(s, state, today, teamFor(s, state.days, today).victories).kind === 'available' ? 1 : 0);
 
   const quickBackup = async () => {
     try {
@@ -149,7 +145,6 @@ export function App() {
             onBackup={() => void quickBackup()}
           />
         )}
-        {tab === 'premios' && <RewardsScreen state={state} today={today} />}
         {tab === 'analisis' && (
           <InsightsScreen
             state={state}
@@ -162,7 +157,7 @@ export function App() {
         )}
         {tab === 'ajustes' && <SettingsScreen state={state} today={today} hasBio={hasBio} />}
       </div>
-      <BottomNav tab={tab} onChange={setTab} rewardsPending={badge} />
+      <BottomNav tab={tab} onChange={setTab} />
       <ToastHost />
       <ConfettiHost />
       {curtain && (

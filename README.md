@@ -1,6 +1,6 @@
 # Bitácora
 
-Registro diario **privado** para dejar hábitos, en ciclos de 90 días: racha, disparadores, **ahorro** y un premio o un cofre cada 7 días.
+Registro diario **privado** para dejar hábitos, en ciclos de 90 días: racha, metas de racha y disparadores. Tus premios viven en **Val Q**: cada día limpio suma ⭐ allá.
 Funciona sin internet, se instala en el celular y guarda todo **cifrado** en el teléfono, protegido con **patrón y huella**.
 
 **Abrir la app:** https://jcoronadoccorimanya08-jpg.github.io/Bitacora/
@@ -16,16 +16,15 @@ Funciona sin internet, se instala en el celular y guarda todo **cifrado** en el 
 - Cada día marcas cada hábito como cumplido o como caída. Si caes, anotas **qué lo disparó** (estrés, cansancio, noche con el celular…).
 - **Día limpio:** todos los hábitos cumplidos.
 - **Racha que perdona:** una caída suelta no rompe la racha, solo no suma. Dos días seguidos sin día limpio la reinician.
-- **Ahorro:** cada hábito puede sumar algo por día limpio: plata (Bs), horas recuperadas o días (por ejemplo, «mente clara»). El botón **«Dije no a una fiesta»** suma el monto que elijas.
-- **Escalones:** cada 7 días de racha (7, 14, 21… hasta el 84). Los días con premio tienen nombre y **precio**, y se pagan con tu ahorro; los demás son **cofres sorpresa** (+20 o +50 Bs, un comodín o una noche de series). El día 84 trae un cofre doble.
-- **Comodín:** sale de los cofres y salva un día malo para la racha.
-- **Gran premio:** tu meta, siempre arriba en Hoy. Se reclama al final del ciclo (o en la fecha que elijas).
-- **Semana victoriosa con Val Q:** si el promedio de las dos apps en la semana llega a 80 %, la semana es victoriosa. El gran premio puede pedir semanas victoriosas (`"weeks": 9` en la configuración). Las dos apps se pasan solo esos porcentajes, nunca tus hábitos.
+- **Hasta 10 hábitos:** uno nuevo cuenta desde el día que lo agregas, así no te quita la racha ni cambia tus días pasados.
+- **Sin dinero:** no se muestran Bs ni lo «recuperado».
+- **Metas de racha:** a los 3 días y después cada 7 (7, 14, 21…). Cada día limpio suma 1 ⭐ y cada meta 3 ⭐ en Val Q, donde eliges y reclamas tus premios y tu gran premio. Solo viaja el número.
+- **Comodín:** los que ganaste en versiones anteriores siguen en Hoy y salvan un día malo para la racha.
+- **Semana victoriosa con Val Q:** si el promedio de las dos apps en la semana llega a 80 %, la semana es victoriosa. Las dos apps se pasan solo esos porcentajes y tus ⭐, nunca tus hábitos.
 - **Insignias cada 2 semanas:** Bronce, Plata, Oro, Platino, Diamante y Leyenda. Cada bloque de 2 semanas con 80 % limpio de promedio sube un nivel.
-- **Ánimo del día:** un toque en Hoy; en Análisis ves cómo se relaciona con tus días limpios.
 - **Historial de ciclos:** al empezar un ciclo nuevo, el resumen del anterior queda en Análisis.
-- **Botón de urgencia:** cuando llega el antojo, muestra tu gran premio, tu frase y tu ahorro, y te acompaña 10 minutos respirando.
-- **Análisis:** tu montaña (promedio de 7 días), semanas, lo que ganaste por hábito, historial, disparadores y caídas por día.
+- **SOS:** cuando llega el antojo, eliges qué lo disparó, ves tu plan, tu racha y tu próxima meta, y te acompaña 10 minutos respirando.
+- **Análisis:** tu montaña (promedio de 7 días), semanas, insignias, historial, disparadores y caídas por día.
 - **Apariencia:** tema automático, oscuro, **negro puro** o claro; cuatro colores y letra grande (Ajustes → Apariencia).
 - **Cómo funciona:** todas las reglas, con tus números, en Ajustes → App.
 - **Reporte:** una **imagen** para compartir (no muestra tus hábitos ni tus disparadores) y un texto para pedirle a Claude un análisis sin juicios.
@@ -51,18 +50,14 @@ Para no escribir todo a mano, la primera pantalla acepta un archivo `.txt` (o su
       "q": "¿Día limpio?",
       "ok": "Limpio",
       "fail": "Caí",
-      "phrase": "Una frase para el momento difícil",
-      "value": { "kind": "bs", "amount": 10 }
+      "phrase": "Una frase para el momento difícil"
     }
   ],
-  "triggers": ["Estrés", "Cansancio"],
-  "milestones": [{ "day": 7, "name": "Mi premio", "price": 100 }],
-  "grand": { "name": "Mi gran premio", "price": 500, "weeks": 9 },
-  "partyBonus": 0
+  "triggers": ["Estrés", "Cansancio"]
 }
 ```
 
-`value.kind` puede ser `bs`, `horas` o `dias` (con `label`, el nombre del contador). Los escalones (`milestones`) van en días múltiplos de 7.
+Hasta 10 hábitos. Los campos de versiones anteriores (`value`, `milestones`, `grand`, `partyBonus`) se aceptan y se guardan, pero ya no se muestran.
 Ese archivo es personal: **no lo subas a este repositorio**.
 
 ## Desarrollo
@@ -72,7 +67,7 @@ Requiere Node 22.
 ```bash
 npm ci
 npm run dev       # servidor de desarrollo
-npm test          # reglas, ahorro, premios, cifrado y respaldos (Vitest)
+npm test          # reglas, racha, ⭐, cifrado y respaldos (Vitest)
 npm run e2e       # pruebas en un teléfono simulado (Playwright), incluida la huella simulada
 npm run check     # todo lo anterior + build
 npm run icons     # regenerar los íconos
@@ -84,11 +79,11 @@ Cada `push` a `main` corre las pruebas y, si pasan, publica en GitHub Pages. La 
 
 | Ruta | Qué contiene |
 | --- | --- |
-| `src/lib/engine.ts` | Reglas: racha, día limpio, ahorro, montaña y semanas |
-| `src/lib/rewards.ts` | Escalones, cofres, comodines, ahorro disponible y gran premio |
+| `src/lib/engine.ts` | Reglas: racha, día limpio, hábitos desde su día, ⭐, montaña y semanas |
+| `src/lib/rewards.ts` | Comodines (los que quedan de versiones anteriores) |
 | `src/lib/crypto.ts`, `biometric.ts`, `vault.ts` | Cifrado, huella (passkeys) y bóveda local |
 | `src/lib/store.ts` | Estado, bloqueo y acciones |
-| `src/screens/` | Hoy, Premios, Análisis, Ajustes, configuración inicial y bloqueo |
+| `src/screens/` | Hoy, Análisis, Ajustes, configuración inicial y bloqueo |
 | `tests/`, `e2e/` | Pruebas unitarias y en un Galaxy simulado |
 
 ## Créditos

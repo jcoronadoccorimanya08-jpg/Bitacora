@@ -177,12 +177,13 @@ describe('análisis', () => {
     const state: AppState = { schema: 2, settings: s, days, claims: {}, chests: {}, urges: 2 };
     const text = buildReport(state, '2026-11-11');
     expect(text).toContain('día 3/90');
-    expect(text).toContain('Racha: 2 días · mejor 2 · próximo escalón: día 3');
+    expect(text).toContain('Racha: 2 días · mejor 2 · próxima meta: 3 días');
     expect(text).toContain('Disparadores (7 días): Estrés (1)');
-    expect(text).toContain('Próximo premio (día 7): Comer carne');
+    // 2.12: los premios viven en Val Q; el reporte ya no los nombra.
+    expect(text).not.toContain('Comer carne');
+    expect(text).not.toContain('remio');
     expect(text).not.toContain('Bs');
     expect(text).toContain('Antojos superados con el botón de urgencia: 2');
-    expect(text).toContain('Gran premio: Gran premio · faltan 87 días');
     expect(text).not.toContain('Ahorro:');
   });
 });

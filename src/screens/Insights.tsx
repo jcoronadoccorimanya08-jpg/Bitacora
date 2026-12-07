@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef } from 'react';
-import { MoodStatsCard } from '../components/MoodPicker';
+import { BadgesCard } from '../components/Badges';
 import { Mountain } from '../components/Mountain';
 import { ReportCard } from '../components/ReportCard';
 import { ScreenHeader, SectionTitle } from '../components/ui';
@@ -11,15 +11,15 @@ import {
   dailySeries,
   dayNumber,
   fallsByWeekday,
+  habitActive,
   habitStats,
   lastDays,
-  lastPlayableDay,
   markOf,
-  moodStats,
   urgeByTrigger,
   streakStats,
   triggerCounts,
 } from '../lib/engine';
+import { badgeBlocks, BADGE_PCT } from '../lib/badges';
 import { buildReport, formatHours } from '../lib/report';
 import { OTHER_NAME, VICTORY_PCT, teamFor } from '../lib/team';
 import type { AppState } from '../lib/types';
@@ -122,12 +122,12 @@ export function InsightsScreen({ state, today, onOpenDay }: { state: AppState; t
                   <div className="hstat-head">
                     <b>{h.habit.name}</b>
                     <span>
-                      {h.ok}/{week.length}
+                      {h.counted ? `${h.ok}/${h.counted}` : `cuenta desde el ${formatLong(h.habit.since ?? today)}`}
                       {h.fail ? ` · ${h.fail} ${h.fail === 1 ? 'caída' : 'caídas'}` : ''}
                     </span>
                   </div>
                   <div className="bar">
-                    <i style={{ width: `${Math.round((h.ok / week.length) * 100)}%` }} />
+                    <i style={{ width: `${h.counted ? Math.round((h.ok / h.counted) * 100) : 0}%` }} />
                   </div>
                 </div>
               ))}
@@ -141,10 +141,7 @@ export function InsightsScreen({ state, today, onOpenDay }: { state: AppState; t
         )}
       </section>
 
-      <SectionTitle aside="tu % limpio promedio">Tu ánimo</SectionTitle>
-      <section className="card" aria-label="Tu ánimo">
-        <MoodStatsCard stats={moodStats(s, state.days, today < s.startDate ? [] : rangeDates(s.startDate, lastPlayableDay(s, today)))} unit="tus días limpios" />
-      </section>
+      <BadgesCard blocks={badgeBlocks(s, state.days, today)} rule={`Cada insignia se gana con ${BADGE_PCT} % limpio en 2 semanas.`} />
 
       <SectionTitle>Reporte de la semana</SectionTitle>
       <ReportCard state={state} today={today} report={report} victories={team.victories} />
@@ -248,6 +245,8 @@ function History({ state, today, onOpenDay }: { state: AppState; today: ISODate;
               <div className="cells">
                 {days.map((d) => {
                   const fut = d > today;
+                  // 2.12: antes del día que lo agregaste, ese hábito no cuenta.
+                  const off = !fut && !habitActive(h, d);
                   const saved = Boolean(state.days[d]?.wildcard);
                   const m = markOf(state.days, d, h.id) ?? (saved ? 'ok' : undefined);
                   const n = dayNumber(s.startDate, d);
@@ -255,10 +254,10 @@ function History({ state, today, onOpenDay }: { state: AppState; today: ISODate;
                     <button
                       key={d}
                       type="button"
-                      className={`hcell ${fut ? 'future' : m ?? ''} ${n % 7 === 0 ? 'mark' : ''}`}
+                      className={`hcell ${fut ? 'future' : off ? 'off' : m ?? ''} ${n % 7 === 0 ? 'mark' : ''}`}
                       data-today={d === today ? '' : undefined}
                       disabled={fut}
-                      aria-label={`${h.name}, ${formatLong(d)}: ${fut ? 'por venir' : m === 'ok' ? (saved ? 'salvado con comodín' : 'limpio') : m === 'fail' ? 'caída' : 'sin marcar'}`}
+                      aria-label={`${h.name}, ${formatLong(d)}: ${fut ? 'por venir' : off ? 'todavía no lo tenías' : m === 'ok' ? (saved ? 'salvado con comodín' : 'limpio') : m === 'fail' ? 'caída' : 'sin marcar'}`}
                       onClick={() => onOpenDay(d)}
                     />
                   );
@@ -285,6 +284,12 @@ function History({ state, today, onOpenDay }: { state: AppState; today: ISODate;
           <i style={{ background: 'var(--future)' }} />
           Por venir
         </span>
+        {s.habits.some((h) => h.since) && (
+          <span>
+            <i className="off" />
+            Antes de agregarlo
+          </span>
+        )}
       </div>
     </>
   );

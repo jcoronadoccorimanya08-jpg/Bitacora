@@ -68,16 +68,17 @@ test('configura con patrón, marca un día limpio y lo protege (sin dinero)', as
   expect(raw).not.toContain('Cigarro');
 });
 
-test('ánimo del día con un toque e insignias en Premios', async ({ page }) => {
+test('2.12: sin ánimo ni pestaña Premios; las insignias están en Análisis', async ({ page }) => {
   await setupManual(page);
-  const mood = page.getByRole('group', { name: 'Tu ánimo' });
-  await mood.getByRole('button', { name: 'Bien', exact: true }).click();
-  await expect(mood.getByRole('button', { name: 'Bien', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('group', { name: 'Tu ánimo' })).toHaveCount(0);
+  await expect(page.locator('nav.nav').getByRole('button', { name: 'Premios' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Tu meta' })).toHaveCount(0);
   await nav(page, 'Análisis');
-  await expect(page.getByRole('region', { name: 'Tu ánimo' })).toContainText('Bien');
-  await nav(page, 'Premios');
+  await expect(page.getByRole('region', { name: 'Tu ánimo' })).toHaveCount(0);
   await expect(page.getByRole('region', { name: 'Insignias' })).toContainText('0 de 6');
   await expect(page.getByRole('region', { name: 'Insignias' })).toContainText('Leyenda');
+  await nav(page, 'Ajustes');
+  await expect(page.getByText('Desde la 2.12 los premios, el gran premio y el ánimo del día viven solo en Val Q.')).toBeVisible();
 });
 
 test('una caída muestra los disparadores y avisa sin juzgar', async ({ page }) => {
@@ -107,14 +108,17 @@ test('SOS: qué lo disparó, tu plan, respira 10 minutos y cuenta el antojo', as
   // El reloj ya corre: puede verse 10:00 o 9:5x según cuánto tarde la prueba.
   await expect(dlg).toContainText(/10:00|9:5\d/);
   await expect(dlg).toContainText('«Dos minutos. Solo empiezo.»');
+  // 2.12: ves tu racha y tu próxima meta, no premios.
+  await expect(dlg).toContainText('Estás construyendo esto');
+  await expect(dlg).toContainText('Hoy empieza tu racha');
+  await expect(dlg).toContainText('Tu meta: 3 días · te faltan 3');
+  await expect(dlg).not.toContainText('premio');
   await dlg.getByRole('button', { name: 'Cigarro' }).click();
   await expect(dlg).toContainText('«No fumo.»');
   await page.clock.runFor(10 * 60_000);
   await expect(dlg).toContainText('¡Pasó!');
   await dlg.getByRole('button', { name: 'Lo pasé' }).click();
   await expect(page.getByRole('status').filter({ hasText: 'Lo pasaste' })).toBeVisible();
-  await nav(page, 'Premios');
-  await expect(page.getByText('1 antojo superado con el botón de urgencia')).toBeVisible();
   // El mapa de disparadores suma el SOS y muestra tu plan.
   await nav(page, 'Análisis');
   await expect(page.getByText('SOS: 1 de 1 pasados')).toBeVisible();
@@ -133,19 +137,8 @@ test('al caer puedes escribir qué pasó (y se guarda)', async ({ page }) => {
   await expect(page.getByRole('article').first().getByLabel('¿Qué pasó? (opcional)')).toHaveValue('me quedé en el celular hasta tarde');
 });
 
-test('escalón de 7 días: el premio se reclama al llegar, sin dinero', async ({ page }) => {
+test('metas de 3 y 7 días: suman ⭐ para Val Q (solo números) y no hay premios que reclamar', async ({ page }) => {
   await setupManual(page);
-  await nav(page, 'Premios');
-  await expect(page.getByLabel('Escalón del día 35')).toContainText('cofre sorpresa');
-  await expect(page.getByLabel('Escalón del día 84')).toContainText('cofre doble');
-  const day7 = page.getByLabel('Premio del día 7');
-  await day7.getByRole('button', { name: 'Cambiar premio' }).click();
-  await page.getByLabel('Premio', { exact: true }).fill('Premio de prueba');
-  await expect(page.getByLabel('Precio en Bs')).toHaveCount(0);
-  await page.getByRole('button', { name: 'Guardar' }).click();
-  await expect(day7).toContainText('Premio de prueba');
-  await expect(day7).not.toContainText('Bs');
-
   // Siete días limpios: del sábado 7 al viernes 13
   await page.clock.setFixedTime(new Date('2026-11-13T21:00:00-04:00'));
   await page.reload();
@@ -156,17 +149,16 @@ test('escalón de 7 días: el premio se reclama al llegar, sin dinero', async ({
     await page.getByRole('button', { name: 'Día anterior' }).click();
   }
   await markClean(page);
-  await expect(page.getByRole('status').filter({ hasText: '¡Escalón de 7 días!' })).toBeVisible();
+  await expect(page.getByRole('status').filter({ hasText: '¡Meta de 7 días de racha! Suma 3 ⭐ en Val Q.' })).toBeVisible();
+  await expect(page.getByText(/Reclamar|cofre/i)).toHaveCount(0);
 
-  await nav(page, 'Premios');
-  await expect(page.getByText(/Bs\s?\d/)).toHaveCount(0);
-  await day7.getByRole('button', { name: 'Reclamar' }).click();
-  await page.getByRole('dialog').getByRole('button', { name: 'Reclamar' }).click();
-  await expect(page.getByRole('status').filter({ hasText: '¡Premio de prueba! Te lo ganaste.' })).toBeVisible();
-  await expect(day7).toContainText('Reclamado');
+  // Val Q lee tus ⭐ por día: 1 por día limpio y +3 al llegar a 3 y a 7 días de racha.
+  const stars = JSON.parse(await page.evaluate(() => localStorage.getItem('bitacora.estrellas') ?? '{}')) as { days: Record<string, number> };
+  expect(Object.values(stars.days).reduce((a, b) => a + b, 0)).toBe(7 + 3 + 3);
+  expect(JSON.stringify(stars)).not.toContain('Cigarro');
 });
 
-test('semana victoriosa: el promedio con Val Q cuenta para el gran premio', async ({ page }) => {
+test('semana victoriosa: el promedio con Val Q', async ({ page }) => {
   await page.addInitScript(() => {
     localStorage.setItem('val-quirurgico.semanas', JSON.stringify({ v: 1, start: '2026-11-07', weeks: { '2026-11-07': 70 }, at: '' }));
   });
@@ -177,14 +169,13 @@ test('semana victoriosa: el promedio con Val Q cuenta para el gran premio', asyn
     kind: 'config',
     habits: [{ id: 'uno', name: 'Hábito uno', q: '¿Día limpio?', ok: 'Limpio', fail: 'Caí', phrase: '' }],
     triggers: ['Estrés'],
-    grand: { name: 'Gran premio de prueba', price: 0, weeks: 9 },
   };
   await page.locator('input[type=file]').setInputFiles({ name: 'config.txt', mimeType: 'text/plain', buffer: Buffer.from(JSON.stringify(config)) });
   await page.getByRole('button', { name: 'Siguiente' }).click();
   await page.getByRole('button', { name: /^Hoy/ }).click();
   await page.getByRole('button', { name: 'Siguiente' }).click();
   await createPattern(page);
-  await expect(page.getByRole('button', { name: 'Tu meta' })).toContainText('0 de 9 semanas victoriosas');
+  await expect(page.getByRole('heading', { name: 'Día 1 de 90' })).toBeVisible();
 
   await page.clock.setFixedTime(new Date('2026-11-13T21:00:00-04:00'));
   await page.reload();
@@ -193,9 +184,6 @@ test('semana victoriosa: el promedio con Val Q cuenta para el gran premio', asyn
     await page.getByRole('article', { name: 'Hábito uno' }).getByRole('button', { name: 'Limpio' }).click();
     if (i < 6) await page.getByRole('button', { name: 'Día anterior' }).click();
   }
-  await expect(page.getByRole('button', { name: 'Tu meta' })).toContainText('1 de 9 semanas victoriosas');
-  await nav(page, 'Premios');
-  await expect(page.getByRole('region', { name: 'Gran premio' })).toContainText('1/9 semanas');
   await nav(page, 'Análisis');
   await expect(page.getByLabel('Tus semanas').locator('.col.victory')).toHaveCount(1);
   const share = await page.evaluate(() => localStorage.getItem('bitacora.semanas') ?? '');
@@ -203,7 +191,7 @@ test('semana victoriosa: el promedio con Val Q cuenta para el gran premio', asyn
   expect(share).not.toContain('Hábito');
 });
 
-test('carga la configuración con premios y gran premio (sin mostrar Bs ni lo «recuperado»)', async ({ page }) => {
+test('carga una configuración vieja con premios: ya no se muestran (ni Bs ni lo «recuperado»)', async ({ page }) => {
   await page.clock.install({ time: SATURDAY_NIGHT });
   await page.goto('./');
   const config = {
@@ -220,21 +208,71 @@ test('carga la configuración con premios y gran premio (sin mostrar Bs ni lo «
   };
   await page.locator('input[type=file]').setInputFiles({ name: 'config.txt', mimeType: 'text/plain', buffer: Buffer.from(JSON.stringify(config)) });
   await expect(page.getByText('1. Hábito uno')).toBeVisible();
-  await expect(page.getByText('gran premio: Gran premio de prueba')).toBeVisible();
+  await expect(page.getByText(/gran premio/i)).toHaveCount(0);
   await page.getByRole('button', { name: 'Siguiente' }).click();
   await page.getByRole('button', { name: /^Hoy/ }).click();
   await page.getByRole('button', { name: 'Siguiente' }).click();
   await createPattern(page);
 
-  const goal = page.getByRole('button', { name: 'Tu meta' });
-  await expect(goal).toContainText('Gran premio de prueba');
-  await expect(goal).toContainText('89');
+  // 2.12: los premios viven en Val Q; Bitácora ya no los muestra.
+  await expect(page.getByRole('button', { name: 'Tu meta' })).toHaveCount(0);
+  await expect(page.getByText('Gran premio de prueba')).toHaveCount(0);
+  await expect(page.getByText('Premio siete')).toHaveCount(0);
   // 2.10: ya no se muestra lo «recuperado» ni el botón de la fiesta (los datos quedan guardados).
   await page.getByRole('article', { name: 'Hábito dos' }).getByRole('button', { name: 'Sí' }).click();
   await expect(page.getByLabel('Lo que recuperas')).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Dije no a una fiesta' })).toHaveCount(0);
   // Sin dinero: los montos del archivo quedan guardados, pero no se muestran.
   await expect(page.getByText(/Bs\s?\d/)).toHaveCount(0);
+});
+
+test('2.12: agregar otro vicio (7.º hábito) no te quita la racha; el máximo es 10', async ({ page }) => {
+  await page.clock.install({ time: SATURDAY_NIGHT });
+  await page.goto('./');
+  const names = ['Uno', 'Dos', 'Tres', 'Cuatro', 'Cinco', 'Seis'].map((n) => `Hábito ${n}`);
+  const config = {
+    app: 'bitacora',
+    kind: 'config',
+    habits: names.map((name, i) => ({ id: `h${i}`, name, q: '¿Día limpio?', ok: 'Limpio', fail: 'Caí', phrase: '' })),
+    triggers: ['Estrés'],
+  };
+  await page.locator('input[type=file]').setInputFiles({ name: 'config.txt', mimeType: 'text/plain', buffer: Buffer.from(JSON.stringify(config)) });
+  await page.getByRole('button', { name: 'Siguiente' }).click();
+  await page.getByRole('button', { name: /^Hoy/ }).click();
+  await page.getByRole('button', { name: 'Siguiente' }).click();
+  await createPattern(page);
+  for (const name of names) await page.getByRole('article', { name }).getByRole('button', { name: 'Limpio' }).click();
+  await expect(page.getByLabel('Racha').locator('.big')).toHaveText('1');
+
+  // Con 6 hábitos ya se puede agregar otro (en la 2.11 el campo desaparecía).
+  await nav(page, 'Ajustes');
+  await expect(page.getByText('6/10')).toBeVisible();
+  await page.getByLabel('Nuevo hábito').fill('Otro vicio');
+  await page.getByLabel('Nuevo hábito').press('Enter');
+  await expect(page.getByRole('status').filter({ hasText: 'Tu racha y tus días pasados no cambian' })).toBeVisible();
+  await expect(page.getByText('7/10')).toBeVisible();
+
+  // Hoy ya era un día limpio: el nuevo cuenta desde mañana y la racha sigue igual.
+  await nav(page, 'Hoy');
+  await expect(page.getByLabel('Racha').locator('.big')).toHaveText('1');
+  await expect(page.getByRole('article', { name: 'Otro vicio' })).toHaveCount(0);
+
+  // Al día siguiente ya aparece, y el día de ayer sigue limpio.
+  await page.clock.setFixedTime(new Date('2026-11-08T21:00:00-04:00'));
+  await page.reload();
+  await draw(page, PATTERN);
+  await expect(page.getByRole('article', { name: 'Otro vicio' })).toBeVisible();
+  await expect(page.getByLabel('Racha').locator('.big')).toHaveText('1');
+
+  // Hasta 10 hábitos; después avisa que es el máximo.
+  await nav(page, 'Ajustes');
+  for (const n of ['Ocho', 'Nueve', 'Diez']) {
+    await page.getByLabel('Nuevo hábito').fill(`Hábito ${n}`);
+    await page.getByLabel('Nuevo hábito').press('Enter');
+  }
+  await expect(page.getByText('10/10')).toBeVisible();
+  await expect(page.getByText('Llegaste a 10 hábitos')).toBeVisible();
+  await expect(page.getByLabel('Nuevo hábito')).toHaveCount(0);
 });
 
 test('se puede pegar la configuración como texto', async ({ page }) => {
