@@ -6,10 +6,13 @@ import { InstallCard } from '../components/InstallCard';
 import { WidgetHint } from '../components/WidgetHint';
 import { UrgeOverlay } from '../components/UrgeOverlay';
 import { SectionTitle } from '../components/ui';
-import { APP_NAME, STEP } from '../lib/config';
-import { addDays, diffDays, formatLong, localDateOf, weekday, type ISODate } from '../lib/dates';
+import { APP_NAME, FREEZE_DAYS, META_STEP, STEP } from '../lib/config';
+import { addDays, diffDays, formatLong, hourLaPaz, localDateOf, weekday, type ISODate } from '../lib/dates';
 import {
+  canSetFree,
   cyclePhase,
+  isFreeDay,
+  riskPending,
   dayNumber,
   habitActive,
   habitRuns,
@@ -52,13 +55,22 @@ export function TodayScreen({ state, today, hasBio, selected, onSelect, onGo, on
   const playable = lastPlayableDay(s, today);
   const editable = isEditable(s, selected, today);
   const next = nextMilestone(st.run, s.cycleLength);
-  const prevStep = next ? next - STEP : s.cycleLength;
-  const pct = next ? Math.round(((st.run - prevStep) / STEP) * 100) : 100;
+  const prevStep = next ? next - META_STEP : s.cycleLength;
+  const pct = next ? Math.round(((st.run - prevStep) / META_STEP) * 100) : 100;
   const yesterday = addDays(today, -1);
   const rec = state.days[selected];
   const clean = isClean(state.days, selected, s.habits);
   const wild = wildcards(state);
+  const free = isFreeDay(state.days, selected);
+  const canFree = canSetFree(s, state.days, selected);
   const [urge, setUrge] = useState(false);
+  // 2.13: la hora, para las horas de riesgo (se revisa cada minuto).
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    const id = window.setInterval(() => setNow(new Date()), 60_000);
+    return () => window.clearInterval(id);
+  }, []);
+  const risk = phase === 'active' && selected === today && !isFreeDay(state.days, today) && riskPending(state.days, today, now, hourLaPaz(now));
   // Si la app se abrió desde el botón «SOS» del widget, abre la urgencia.
   useEffect(() => {
     if (takeUrgeRequest()) setUrge(true);
@@ -98,15 +110,20 @@ export function TodayScreen({ state, today, hasBio, selected, onSelect, onGo, on
 
   let pill: { text: string; cls: string } | null = null;
   if (selected === today && phase === 'active') {
-    if (st.run > 0 && st.run % STEP === 0 && isClean(state.days, today, s.habits)) {
+    if (st.run > 0 && st.run % META_STEP === 0 && isClean(state.days, today, s.habits)) {
       pill = { text: `¡${st.run} días de racha! Lo estás logrando.`, cls: 'win' };
-    } else if (st.misses === 1 && !isClean(state.days, today, s.habits)) {
+    } else if (st.misses > 0 && !st.frozen && !isClean(state.days, today, s.habits) && st.misses < FREEZE_DAYS) {
       pill = hasFail(state.days, yesterday, s.habits)
-        ? { text: 'Ayer hubo una caída. Hoy no se negocia: dos seguidas reinician la racha.', cls: '' }
+        ? { text: 'Ayer hubo una caída. Hoy es un día nuevo.', cls: '' }
         : hasFail(state.days, today, s.habits)
-          ? { text: 'Hoy hubo una caída. Mañana no se negocia: dos seguidas reinician la racha.', cls: '' }
+          ? { text: 'Hoy hubo una caída. Mañana es un día nuevo.', cls: '' }
           : { text: 'Ayer quedó sin marcar. Si fue limpio, márcalo con la flecha ‹.', cls: 'info' };
     }
+  }
+  const left = FREEZE_DAYS - st.misses;
+  const frozenCard = selected === today && phase === 'active' && st.frozen && !free && !isClean(state.days, today, s.habits);
+  if (frozenCard) {
+    pill = null;
   }
 
   const sunday = weekday(today) === 0 && phase === 'active';
@@ -125,8 +142,14 @@ export function TodayScreen({ state, today, hasBio, selected, onSelect, onGo, on
         </div>
         <div className="head-actions">
           {phase !== 'before' && (
-            <div className={`streak-pill ${hot ? 'hot' : ''}`} title="Tu racha">
-              <Icon name="flame" size={20} />
+            <div className={`streak-pill ${hot && !st.frozen ? 'hot' : ''} ${st.frozen ? 'frozen' : ''}`} title={st.frozen ? 'Tu racha está congelada' : 'Tu racha'}>
+              {st.frozen ? (
+                <span className="ice" role="img" aria-label="Racha congelada">
+                  ❄️
+                </span>
+              ) : (
+                <Icon name="flame" size={20} />
+              )}
               <b>{st.run}</b>
               <span>{st.run === 1 ? 'día' : 'días'}</span>
             </div>
@@ -179,6 +202,18 @@ export function TodayScreen({ state, today, hasBio, selected, onSelect, onGo, on
                 Ver
               </button>
             </div>
+          )}
+
+          {risk && <RiskCard date={today} plans={s.plans} onSos={() => setUrge(true)} />}
+
+          {frozenCard && (
+            <section className="card frozen-card" aria-label="Racha congelada">
+              <div className="card-title">❄️ ¿Retomas tu racha?</div>
+              <p>
+                Tu racha de {st.run} {st.run === 1 ? 'día' : 'días'} está congelada, no perdida. Un día limpio hoy y se descongela.{' '}
+                {left === 1 ? 'Si hoy tampoco, se reinicia.' : `Se reinicia recién con ${FREEZE_DAYS} días seguidos sin día limpio.`}
+              </p>
+            </section>
           )}
 
           <nav className="daynav" aria-label="Día que estás marcando">
@@ -235,8 +270,29 @@ export function TodayScreen({ state, today, hasBio, selected, onSelect, onGo, on
             )}
           </section>
 
+          {editable && (free || canFree) && (
+            <button
+              type="button"
+              className={`btn block sm ${free ? '' : 'ghost'}`}
+              style={{ marginTop: 12 }}
+              aria-pressed={free}
+              onClick={() => {
+                actions.setFree(selected, !free);
+                haptic(10);
+                if (!free) toast('🌴 Día libre: hoy no cuenta y tu racha no se pierde.', 'success');
+              }}
+            >
+              🌴 {free ? 'Quitar el día libre' : 'Hoy es mi día libre (1 por semana)'}
+            </button>
+          )}
 
-
+          {free ? (
+            <section className="card free-card" aria-label="Día libre" style={{ marginTop: 12 }}>
+              <div className="card-title">🌴 Día libre</div>
+              <p>Este día no cuenta para nada: ni suma ni resta, y tu racha se lo salta. El SOS sigue aquí si lo necesitas.</p>
+            </section>
+          ) : (
+          <>
           <SectionTitle aside={`${okCount(state.days, selected, s.habits)}/${habitsOn(s.habits, selected).length} limpios`}>Tu día</SectionTitle>
           {s.habits.map((h, i) => {
             // 2.12: un hábito que agregaste después no aparece en los días de antes (no contaba).
@@ -292,6 +348,8 @@ export function TodayScreen({ state, today, hasBio, selected, onSelect, onGo, on
               </article>
             );
           })}
+          </>
+          )}
 
           <p className="fine">Marca cada noche antes de las 23:00. Una caída es información, no un fracaso: anota qué la disparó.</p>
         </>
@@ -419,6 +477,82 @@ function HabitStats({ run, index }: { run: HabitRun; index: number }) {
       {run.counted > 0 && <span>· {run.pct} % limpio</span>}
       {run.best > run.run && <span>· mejor {run.best}</span>}
     </p>
+  );
+}
+
+/**
+ * 2.13: las horas de riesgo (22:00 a 01:00). «¿Cómo vas?» con un toque: «Voy bien» o «Me cuesta». Si te cuesta,
+ * escribes tu plan en una línea (o eliges uno de tus planes) y el SOS queda a un toque.
+ */
+function RiskCard({ date, plans, onSos }: { date: ISODate; plans?: Record<string, string>; onSos: () => void }) {
+  const [hard, setHard] = useState(false);
+  const [plan, setPlan] = useState('');
+  const mine = Object.values(plans ?? {}).filter(Boolean).slice(0, 3);
+  return (
+    <section className="card risk-card" aria-label="Horas de riesgo" style={{ marginTop: 12 }}>
+      <div className="card-title">🌙 Horas de riesgo · ¿cómo vas?</div>
+      {!hard ? (
+        <div className="choices">
+          <button
+            type="button"
+            className="choice-btn ok"
+            onClick={() => {
+              actions.riskCheck(date, true);
+              haptic([15, 40, 15]);
+              toast('Bien ahí. Celular lejos y a dormir.', 'success');
+            }}
+          >
+            Voy bien
+          </button>
+          <button type="button" className="choice-btn fail" onClick={() => setHard(true)}>
+            Me cuesta
+          </button>
+        </div>
+      ) : (
+        <>
+          <p>Está bien que cueste. ¿Qué vas a hacer ahora? Una línea basta.</p>
+          {mine.length > 0 && (
+            <div className="tchips">
+              {mine.map((p) => (
+                <button key={p} type="button" className="tchip" aria-pressed={plan === p} onClick={() => setPlan(p)}>
+                  {p}
+                </button>
+              ))}
+            </div>
+          )}
+          <input
+            className="field"
+            value={plan}
+            maxLength={140}
+            aria-label="Tu plan de una línea"
+            placeholder="Por ejemplo: dejo el celular en la sala y leo 10 min"
+            onChange={(e) => setPlan(e.target.value)}
+          />
+          <div className="btn-row" style={{ marginTop: 10 }}>
+            <button
+              type="button"
+              className="btn primary"
+              onClick={() => {
+                actions.riskCheck(date, false, plan);
+                toast('Anotado. Haz tu plan ahora mismo.', 'neutral');
+              }}
+            >
+              Guardar mi plan
+            </button>
+            <button
+              type="button"
+              className="btn"
+              onClick={() => {
+                actions.riskCheck(date, false, plan);
+                onSos();
+              }}
+            >
+              <Icon name="lifebuoy" size={18} /> SOS
+            </button>
+          </div>
+        </>
+      )}
+    </section>
   );
 }
 

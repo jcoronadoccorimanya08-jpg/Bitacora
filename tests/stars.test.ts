@@ -13,7 +13,7 @@ function clean(days: Days, dates: string[]): Days {
 }
 
 describe('⭐ para Val Q (solo números)', () => {
-  it('1 por día limpio y +3 el día que llegas a un escalón (3 y 7 días)', () => {
+  it('1 por día limpio y +3 el día que llegas a una meta (2.13: cada 3 días)', () => {
     const days = clean({}, rangeDates('2026-11-09', '2026-11-15'));
     expect(starDays(s, days, '2026-11-15')).toEqual({
       '2026-11-09': 1,
@@ -21,25 +21,26 @@ describe('⭐ para Val Q (solo números)', () => {
       '2026-11-11': 4,
       '2026-11-12': 1,
       '2026-11-13': 1,
-      '2026-11-14': 1,
-      '2026-11-15': 4,
+      '2026-11-14': 4,
+      '2026-11-15': 1,
     });
   });
 
   it('con comodín no hay ⭐, pero la racha sigue; un escalón cuenta una sola vez', () => {
     const days = clean({}, ['2026-11-09', '2026-11-10']);
     days['2026-11-11'] = { states: {}, triggers: {}, wildcard: true };
-    // Se cae dos días seguidos: la racha vuelve a 0 y llegar otra vez a 3 no da otro escalón.
+    // Se cae tres días seguidos (2.13): la racha vuelve a 0 y llegar otra vez a 3 no da otro escalón.
     days['2026-11-12'] = { states: { a: 'fail', b: 'ok' }, triggers: {} };
     days['2026-11-13'] = { states: { a: 'fail', b: 'ok' }, triggers: {} };
-    clean(days, ['2026-11-14', '2026-11-15', '2026-11-16']);
-    expect(starDays(s, days, '2026-11-16')).toEqual({
+    days['2026-11-14'] = { states: { a: 'fail', b: 'ok' }, triggers: {} };
+    clean(days, ['2026-11-15', '2026-11-16', '2026-11-17']);
+    expect(starDays(s, days, '2026-11-17')).toEqual({
       '2026-11-09': 1,
       '2026-11-10': 1,
       '2026-11-11': 3,
-      '2026-11-14': 1,
       '2026-11-15': 1,
       '2026-11-16': 1,
+      '2026-11-17': 1,
     });
   });
 

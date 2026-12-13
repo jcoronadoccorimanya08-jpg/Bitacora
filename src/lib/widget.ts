@@ -6,7 +6,7 @@
  */
 import { useSyncExternalStore } from 'react';
 import { badgeBlocks, earnedTiers } from './badges';
-import { STEP } from './config';
+import { META_STEP } from './config';
 import { addDays, maxDate, minDate, rangeDates, type ISODate } from './dates';
 import { cycleEnd, cyclePhase, cycleWeeks, dayNumber, dayPct, habitRuns, habitsOn, isClean, lastPlayableDay, markOf, nextMilestone, streakStats } from './engine';
 import type { Accent, AppState } from './types';
@@ -112,7 +112,7 @@ export function buildWidgetFrame(state: AppState, today: ISODate): WidgetFrame {
     horas: 0,
     nextStep: next === null ? null : next - st.run,
     nextKind: null,
-    step: STEP,
+    step: META_STEP,
     badges: earnedTiers(badgeBlocks(s, state.days, today)).length,
     habits: habitRuns(s, state.days, today).map((r) => ({ s: r.run, p: r.pct, t: r.today === 'ok' ? 1 : r.today === 'fail' ? 2 : 0 })),
   };

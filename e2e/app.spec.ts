@@ -88,7 +88,7 @@ test('una caída muestra los disparadores y avisa sin juzgar', async ({ page }) 
   await expect(page.getByRole('status').filter({ hasText: 'Anotado. ¿Qué lo disparó?' })).toBeVisible();
   await cig.getByRole('button', { name: 'Estrés' }).click();
   await expect(cig.getByRole('button', { name: 'Estrés' })).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.getByText('Hoy hubo una caída. Mañana no se negocia')).toBeVisible();
+  await expect(page.getByText('Hoy hubo una caída. Mañana es un día nuevo.')).toBeVisible();
 
   await nav(page, 'Análisis');
   await expect(page.getByText('Lo que más te disparó: Estrés (1).')).toBeVisible();
@@ -137,22 +137,22 @@ test('al caer puedes escribir qué pasó (y se guarda)', async ({ page }) => {
   await expect(page.getByRole('article').first().getByLabel('¿Qué pasó? (opcional)')).toHaveValue('me quedé en el celular hasta tarde');
 });
 
-test('metas de 3 y 7 días: suman ⭐ para Val Q (solo números) y no hay premios que reclamar', async ({ page }) => {
+test('2.13: una meta cada 3 días: suman ⭐ para Val Q (solo números) y no hay premios que reclamar', async ({ page }) => {
   await setupManual(page);
-  // Siete días limpios: del sábado 7 al viernes 13
+  // Siete días limpios: del viernes 13 hacia atrás hasta el sábado 7.
   await page.clock.setFixedTime(new Date('2026-11-13T21:00:00-04:00'));
   await page.reload();
   await draw(page, PATTERN);
   await expect(page.getByRole('heading', { name: 'Día 7 de 90' })).toBeVisible();
   for (let i = 0; i < 6; i++) {
     await markClean(page);
+    if (i === 5) await expect(page.getByRole('status').filter({ hasText: '¡Meta de 6 días de racha! Suma 3 ⭐ en Val Q.' })).toBeVisible();
     await page.getByRole('button', { name: 'Día anterior' }).click();
   }
   await markClean(page);
-  await expect(page.getByRole('status').filter({ hasText: '¡Meta de 7 días de racha! Suma 3 ⭐ en Val Q.' })).toBeVisible();
   await expect(page.getByText(/Reclamar|cofre/i)).toHaveCount(0);
 
-  // Val Q lee tus ⭐ por día: 1 por día limpio y +3 al llegar a 3 y a 7 días de racha.
+  // Val Q lee tus ⭐ por día: 1 por día limpio y +3 al llegar a 3 y a 6 días de racha.
   const stars = JSON.parse(await page.evaluate(() => localStorage.getItem('bitacora.estrellas') ?? '{}')) as { days: Record<string, number> };
   expect(Object.values(stars.days).reduce((a, b) => a + b, 0)).toBe(7 + 3 + 3);
   expect(JSON.stringify(stars)).not.toContain('Cigarro');
@@ -451,4 +451,45 @@ test('si la app ya está instalada, lo dice en vez de pedir instalarla', async (
   await page.goto('./');
   await expect(page.getByRole('status', { name: 'App instalada' })).toContainText('Ya la tienes instalada');
   await expect(page.getByRole('region', { name: 'Instalar la app' })).toHaveCount(0);
+});
+
+test('2.13: horas de riesgo, racha congelada, día libre y mapa del ciclo', async ({ page }) => {
+  await setupManual(page);
+  await markClean(page);
+  // 22:30: «¿cómo vas?» con un toque y tu plan de una línea.
+  await page.clock.setFixedTime(new Date('2026-11-07T22:30:00-04:00'));
+  await page.reload();
+  await draw(page, PATTERN);
+  const risk = page.getByRole('region', { name: 'Horas de riesgo' });
+  await risk.getByRole('button', { name: 'Me cuesta' }).click();
+  await risk.getByLabel('Tu plan de una línea').fill('dejo el celular en la sala');
+  await risk.getByRole('button', { name: 'Guardar mi plan' }).click();
+  await expect(risk).toHaveCount(0);
+  const raw = await page.evaluate(() => localStorage.getItem('bitacora.vault2') ?? '');
+  expect(raw).not.toContain('celular en la sala');
+
+  // Domingo 8 sin marcar; lunes 9: la racha está congelada, no perdida.
+  await page.clock.setFixedTime(new Date('2026-11-09T21:00:00-04:00'));
+  await page.reload();
+  await draw(page, PATTERN);
+  const frozen = page.getByRole('region', { name: 'Racha congelada' });
+  await expect(frozen).toContainText('¿Retomas tu racha?');
+  await markClean(page);
+  await expect(frozen).toHaveCount(0);
+  await expect(page.getByLabel('Racha').locator('.big')).toHaveText('2');
+
+  // Martes 10: día libre (1 por semana).
+  await page.clock.setFixedTime(new Date('2026-11-10T21:00:00-04:00'));
+  await page.reload();
+  await draw(page, PATTERN);
+  await page.getByRole('button', { name: /Hoy es mi día libre/ }).click();
+  await expect(page.getByRole('region', { name: 'Día libre' })).toBeVisible();
+  await expect(page.getByRole('article', { name: 'Cigarro' })).toHaveCount(0);
+
+  // Análisis: cuadritos numerados y la guía.
+  await nav(page, 'Análisis');
+  await expect(page.getByText('Cómo leer tu análisis (1 minuto)')).toBeVisible();
+  const map = page.getByRole('grid', { name: 'Días del ciclo por semana' });
+  await expect(map.getByRole('gridcell', { name: /^Día 1,.*limpio/ })).toHaveText('1');
+  await expect(map.getByRole('gridcell', { name: /^Día 4,.*día libre/ })).toHaveText('🌴');
 });

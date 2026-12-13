@@ -4,7 +4,7 @@
  * un nivel; un bloque perdido no te quita nada. Funciones puras, con pruebas en tests/badges.test.ts.
  */
 import { diffDays, minDate, rangeDates, type ISODate } from './dates';
-import { cycleWeeks, dayPct, type Days } from './engine';
+import { cycleWeeks, dayPct, isFreeDay, type Days } from './engine';
 import type { Settings } from './types';
 
 export const TIERS = ['Bronce', 'Plata', 'Oro', 'Platino', 'Diamante', 'Leyenda'] as const;
@@ -35,14 +35,15 @@ export function badgeBlocks(s: Settings, days: Days, today: ISODate): BadgeBlock
       out.push({ ...base, status: 'future', pct: 0 });
       continue;
     }
-    const played = rangeDates(a.start, minDate(today, b.end));
+    // 2.13: los días libres no cuentan (ni suman ni restan).
+    const played = rangeDates(a.start, minDate(today, b.end)).filter((d) => !isFreeDay(days, d));
     const sum = played.reduce((acc, d) => acc + dayPct(days, d, s.habits), 0);
-    const total = 14;
+    const total = 14 - rangeDates(a.start, b.end).filter((d) => isFreeDay(days, d)).length;
     // Lo máximo que todavía puedes sumar: completar hoy y los días que faltan.
     const todayPct = today <= b.end ? dayPct(days, today, s.habits) : 100;
     const potential = today <= b.end ? 100 - todayPct + diffDays(today, b.end) * 100 : 0;
     const status = sum / total >= BADGE_PCT - EPS ? 'earned' : (sum + potential) / total >= BADGE_PCT - EPS ? 'open' : 'missed';
-    out.push({ ...base, status, pct: sum / played.length });
+    out.push({ ...base, status, pct: played.length ? sum / played.length : 0 });
   }
   return out;
 }

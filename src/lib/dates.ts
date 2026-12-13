@@ -22,6 +22,13 @@ export function todayISO(now: Date = new Date()): ISODate {
   return `${get('year')}-${get('month')}-${get('day')}`;
 }
 
+const hourFormatter = new Intl.DateTimeFormat('en-GB', { timeZone: TIME_ZONE, hour: '2-digit', hourCycle: 'h23' });
+
+/** La hora (0 a 23) en La Paz. */
+export function hourLaPaz(now: Date = new Date()): number {
+  return Number(hourFormatter.format(now)) % 24;
+}
+
 /** Fecha (en La Paz) de un instante guardado como ISO, p. ej. la hora de un respaldo. */
 export function localDateOf(isoTimestamp: string): ISODate {
   const t = new Date(isoTimestamp);

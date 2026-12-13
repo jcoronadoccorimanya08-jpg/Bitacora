@@ -16,7 +16,16 @@ export function keepNewFields(remote: AppState, local: AppState | null | undefin
   for (const [d, rec] of Object.entries(remote.days)) {
     const mine = local.days[d];
     if (!rec.notes && mine?.notes) {
-      days[d] = { ...rec, notes: mine.notes };
+      days[d] = { ...days[d]!, notes: mine.notes };
+      touched = true;
+    }
+    // 2.13: el día libre y el «¿cómo vas?» de las horas de riesgo.
+    if (rec.free === undefined && mine?.free !== undefined) {
+      days[d] = { ...days[d]!, free: mine.free };
+      touched = true;
+    }
+    if (!rec.risk && mine?.risk) {
+      days[d] = { ...days[d]!, risk: mine.risk };
       touched = true;
     }
   }

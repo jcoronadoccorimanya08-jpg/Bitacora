@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { BADGE_PCT, TIERS } from '../lib/badges';
-import { FIRST_STEP, MAX_HABITS, STEP, URGE_MINUTES } from '../lib/config';
+import { MAX_HABITS, META_STEP, URGE_MINUTES } from '../lib/config';
 import { OTHER_NAME, VICTORY_PCT } from '../lib/team';
 import { Icon } from './Icon';
 
@@ -8,9 +8,11 @@ import { Icon } from './Icon';
 export const WHATS_NEW = {
   version: __APP_VERSION__,
   items: [
-    `➕ Ahora puedes tener hasta ${MAX_HABITS} hábitos. Uno nuevo cuenta desde el día que lo agregas: tu racha y tus días pasados no cambian.`,
-    '🎁 Los premios, el gran premio y el ánimo del día ahora viven solo en Val Q. Cada día limpio te sigue sumando ⭐ allá.',
-    '🏅 Tus insignias ahora están en Análisis. Los comodines que ya tenías siguen en Hoy.',
+    '❄️ Racha congelada: si un día no es limpio, tu racha se congela en vez de perderse. Un día limpio la descongela; recién con 3 días seguidos sin día limpio se reinicia.',
+    '🌴 Un día libre por semana: no cuenta para nada y tu racha no se pierde.',
+    '🎯 Una meta de racha cada 3 días (3, 6, 9…), cada una con +3 ⭐ para Val Q.',
+    '🌙 De 22:00 a 01:00, Hoy te pregunta «¿cómo vas?»: «Voy bien» o «Me cuesta» con tu plan en una línea. El SOS sigue a un toque.',
+    '🗺️ En Análisis: el mapa del ciclo en cuadritos numerados y una guía corta para leerlo.',
   ],
 };
 
@@ -61,7 +63,7 @@ export function HowItWorks({ onClose }: { onClose: () => void }) {
           <div className="card-title">Metas de racha y ⭐</div>
           <ul>
             <li>
-              Tu primera meta llega a los {FIRST_STEP} días de racha y después cada {STEP} días, hasta el final del ciclo.
+              Tienes una meta cada {META_STEP} días de racha (3, 6, 9…), hasta el final del ciclo.
             </li>
             <li>
               Cada día limpio suma <b>1 ⭐</b> en {OTHER_NAME}, y cada meta que alcanza tu mejor racha suma <b>3 ⭐</b>. Allá eliges y reclamas tus premios y tu gran premio. Solo viaja

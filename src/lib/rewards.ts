@@ -1,7 +1,7 @@
 /** Escalones de la racha: premios (se reclaman al llegar, sin dinero), cofres y comodines. */
 import { STEP } from './config';
 import { diffDays, type ISODate } from './dates';
-import { cycleEnd, milestones, savings } from './engine';
+import { cycleEnd, legacyMilestones, savings } from './engine';
 import type { AppState, ChestOutcome, Milestone, Settings } from './types';
 
 export const CHEST_BONUS: Record<ChestOutcome, number> = { bs20: 20, bs50: 50, wildcard: 0, series: 0 };
@@ -17,7 +17,7 @@ export type Step =
 
 /** Cada escalón (7, 14, … 84): si tiene premio en tu lista, es premio; si no, es cofre (el último, cofre doble). */
 export function steps(s: Settings, best: number): Step[] {
-  const ms = milestones(s.cycleLength);
+  const ms = legacyMilestones(s.cycleLength);
   return ms.map((day, i) => {
     const prize = s.milestones.find((m) => m.day === day);
     const earned = best >= day;

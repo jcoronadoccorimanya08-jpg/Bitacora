@@ -6,6 +6,13 @@ export const CYCLE_LENGTH = 90;
 export const STEP = 7;
 /** El primer escalón llega antes (2.10): con rachas cortas, un logro cerca engancha más. Después, cada 7. */
 export const FIRST_STEP = 3;
+/** 2.13 (pedido de la persona): una meta de racha cada 3 días (3, 6, 9…). Las semanas siguen siendo de 7 (`STEP`). */
+export const META_STEP = 3;
+/** 2.13, racha congelada: con este número de días seguidos sin día limpio recién se reinicia (antes, 2). */
+export const FREEZE_DAYS = 3;
+/** 2.13: horas de riesgo (22:00 a 01:00). En esa franja Hoy pregunta «¿cómo vas?». */
+export const RISK_FROM = 22;
+export const RISK_TO = 1;
 /** Ideas para moverte mientras pasa el antojo (genéricas: lo tuyo va en tus planes). */
 export const MOVE_IDEAS = ['Toma un vaso de agua fría 💧', 'Sal a caminar 5 minutos 🚶', 'Escríbele a alguien 💬', 'Haz 10 sentadillas 🏋️'];
 /** Hasta 10 hábitos (2.12; antes 6). */

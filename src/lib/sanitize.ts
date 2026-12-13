@@ -187,6 +187,13 @@ export function sanitizeState(raw: unknown): AppState | null {
         }
         if (Object.keys(notes).length) day.notes = notes;
       }
+      // 2.13: día libre (false se guarda: así la sincronización no lo revive) y «¿cómo vas?» en las horas de riesgo.
+      if (typeof rec.free === 'boolean') day.free = rec.free;
+      if (isObj(rec.risk) && typeof rec.risk.ok === 'boolean') {
+        const at = str(rec.risk.at, 40);
+        const plan = str(rec.risk.plan, 140);
+        if (at) day.risk = { at, ok: rec.risk.ok, ...(plan ? { plan } : {}) };
+      }
       const u = str(rec.updatedAt, 40);
       if (u) day.updatedAt = u;
       state.days[date] = day;

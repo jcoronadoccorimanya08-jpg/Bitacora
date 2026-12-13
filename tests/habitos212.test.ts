@@ -179,7 +179,7 @@ describe('Bitácora 2.12: sin premios en el widget', () => {
     for (const d of rangeDates('2026-11-09', '2026-11-11')) st.days[d] = { states: { a: 'ok' }, triggers: {} };
     const p = buildWidgetPayload(st, '2026-11-11');
     expect(p.nextKind).toBeNull();
-    expect(p.nextStep).toBe(4);
+    expect(p.nextStep).toBe(3);
     const text = JSON.stringify(p);
     expect(text).not.toContain('secreto');
   });

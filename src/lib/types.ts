@@ -82,7 +82,19 @@ export interface DayRecord {
   mood?: Mood;
   /** «¿Qué pasó?» al caer, por hábito (2.10). Solo dentro de tus datos cifrados. */
   notes?: Record<string, string>;
+  /** 2.13: día libre (1 por semana del ciclo): no cuenta para nada y la racha se lo salta. */
+  free?: boolean;
+  /** 2.13: «¿cómo vas?» en las horas de riesgo (22:00 a 01:00): la última respuesta y tu plan de una línea. */
+  risk?: RiskCheck;
   updatedAt?: string;
+}
+
+/** Cómo ibas en las horas de riesgo (2.13). Solo dentro de tus datos cifrados. */
+export interface RiskCheck {
+  at: string;
+  ok: boolean;
+  /** Tu plan de una línea si te estaba costando. */
+  plan?: string;
 }
 
 /** Un uso del botón SOS (2.10): cuándo, qué lo disparó y cómo terminó. */

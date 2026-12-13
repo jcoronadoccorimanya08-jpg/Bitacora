@@ -8,6 +8,7 @@ import {
   habitStats,
   isEarned,
   milestones,
+  legacyMilestones,
   nextMilestone,
   rewardRows,
   savings,
@@ -62,11 +63,18 @@ describe('racha', () => {
     expect(streakStats(s, days, '2026-11-12')).toMatchObject({ run: 3, best: 3, misses: 0 });
   });
 
-  it('dos días seguidos sin día limpio reinician la racha', () => {
+  it('2.13 racha congelada: dos días sin día limpio la congelan; un día limpio la descongela', () => {
     const days = clean({}, ['2026-11-09', '2026-11-10', '2026-11-13']);
     set(days, '2026-11-11', { a: 'fail', b: 'ok', c: 'ok' });
     set(days, '2026-11-12', { a: 'fail', b: 'ok', c: 'ok' });
-    expect(streakStats(s, days, '2026-11-13')).toMatchObject({ run: 1, best: 2 });
+    expect(streakStats(s, days, '2026-11-12')).toMatchObject({ run: 2, misses: 2, frozen: true });
+    expect(streakStats(s, days, '2026-11-13')).toMatchObject({ run: 3, best: 3, misses: 0, frozen: false });
+  });
+
+  it('2.13: tres días seguidos sin día limpio reinician la racha', () => {
+    const days = clean({}, ['2026-11-09', '2026-11-10', '2026-11-14']);
+    for (const d of ['2026-11-11', '2026-11-12', '2026-11-13']) set(days, d, { a: 'fail', b: 'ok', c: 'ok' });
+    expect(streakStats(s, days, '2026-11-14')).toMatchObject({ run: 1, best: 2, frozen: false });
   });
 
   it('hoy incompleto y sin caídas todavía no cuenta como fallo', () => {
@@ -83,18 +91,20 @@ describe('racha', () => {
 
   it('un día pasado sin marcar cuenta como no limpio', () => {
     const days = clean({}, ['2026-11-09', '2026-11-10']);
-    // 11 y 12 sin marcar → dos seguidas → racha a 0
-    expect(streakStats(s, days, '2026-11-13').run).toBe(0);
-    expect(streakStats(s, days, '2026-11-13').best).toBe(2);
+    // 11 y 12 sin marcar → congelada; 13 también → tres seguidas → racha a 0
+    expect(streakStats(s, days, '2026-11-13')).toMatchObject({ run: 2, frozen: true });
+    expect(streakStats(s, days, '2026-11-14').run).toBe(0);
+    expect(streakStats(s, days, '2026-11-14').best).toBe(2);
   });
 
   it('un día salvado con comodín cuenta como limpio', () => {
-    const days = clean({}, ['2026-11-09', '2026-11-12']);
+    const days = clean({}, ['2026-11-09', '2026-11-13']);
     set(days, '2026-11-10', { a: 'fail' });
     set(days, '2026-11-11', { a: 'fail' });
-    expect(streakStats(s, days, '2026-11-12')).toMatchObject({ run: 1, best: 1 });
+    set(days, '2026-11-12', { a: 'fail' });
+    expect(streakStats(s, days, '2026-11-13')).toMatchObject({ run: 1, best: 1 });
     days['2026-11-11'] = { ...days['2026-11-11']!, wildcard: true };
-    expect(streakStats(s, days, '2026-11-12')).toMatchObject({ run: 3, best: 3, misses: 0 });
+    expect(streakStats(s, days, '2026-11-13')).toMatchObject({ run: 3, best: 3, misses: 0 });
     expect(dayPct(days, '2026-11-11', H)).toBe(100);
   });
 
@@ -104,19 +114,21 @@ describe('racha', () => {
 });
 
 describe('escalones y premios', () => {
-  it('el primero a los 3 días (2.10) y después cada 7 hasta el día 84 en un ciclo de 90', () => {
+  it('2.13: una meta cada 3 días hasta el día 90', () => {
     const ms = milestones(90);
-    expect(ms.slice(0, 3)).toEqual([3, 7, 14]);
-    expect(ms.at(-1)).toBe(84);
-    expect(ms).toHaveLength(13);
+    expect(ms.slice(0, 4)).toEqual([3, 6, 9, 12]);
+    expect(ms.at(-1)).toBe(90);
+    expect(ms).toHaveLength(30);
+    // Los premios viejos (ocultos) siguen con sus escalones de antes.
+    expect(legacyMilestones(90).slice(0, 3)).toEqual([3, 7, 14]);
   });
 
   it('próximo escalón', () => {
     expect(nextMilestone(0, 90)).toBe(3);
     expect(nextMilestone(2, 90)).toBe(3);
-    expect(nextMilestone(3, 90)).toBe(7);
-    expect(nextMilestone(7, 90)).toBe(14);
-    expect(nextMilestone(84, 90)).toBeNull();
+    expect(nextMilestone(3, 90)).toBe(6);
+    expect(nextMilestone(7, 90)).toBe(9);
+    expect(nextMilestone(90, 90)).toBeNull();
   });
 
   it('un premio se gana con la mejor racha', () => {

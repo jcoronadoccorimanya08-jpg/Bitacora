@@ -8,8 +8,11 @@ import {
   cleanDaysIn,
   countedDays,
   cycleEnd,
+  cycleWeeks,
   dailySeries,
   dayNumber,
+  dayState,
+  type DayState,
   fallsByWeekday,
   habitActive,
   habitStats,
@@ -73,6 +76,35 @@ export function InsightsScreen({ state, today, onOpenDay }: { state: AppState; t
           <span>de tus días</span>
         </div>
       </div>
+
+      <details className="card guide-card">
+        <summary>📖 Cómo leer tu análisis (1 minuto)</summary>
+        <ul>
+          <li>
+            <b>Los 4 números:</b> tu racha de ahora, la mejor del ciclo, cuántos días fueron limpios y qué parte de tus días es eso.
+          </li>
+          <li>
+            <b>El mapa del ciclo:</b> cada cuadradito numerado es un día (el número es el día del ciclo). Verde = limpio, rojo = hubo
+            caída, gris = sin marcar, 🌴 = día libre. Cada fila es una semana. Toca uno para corregirlo.
+          </li>
+          <li>
+            <b>La montaña:</b> la línea suave es tu promedio de 7 días. Si sube, vas mejorando aunque caigas un día.
+          </li>
+          <li>
+            <b>El mapa de disparadores y las caídas por día:</b> te dicen <i>cuándo</i> y <i>por qué</i> caes. Ahí va tu plan «si
+            pasa X, hago Y».
+          </li>
+          <li>
+            <b>La racha:</b> si un día no es limpio se congela ❄️; un día limpio la descongela. Recién con 3 días seguidos sin día
+            limpio se reinicia. Tienes una meta cada 3 días.
+          </li>
+        </ul>
+      </details>
+
+      <SectionTitle aside="toca un día para corregirlo">Mapa del ciclo</SectionTitle>
+      <section className="card">
+        <CycleMap state={state} today={today} onOpenDay={onOpenDay} />
+      </section>
 
       <SectionTitle aside="toca para ver un día">Tu montaña</SectionTitle>
       <section className="card">
@@ -207,6 +239,66 @@ export function InsightsScreen({ state, today, onOpenDay }: { state: AppState; t
           </div>
         </>
       )}
+    </>
+  );
+}
+
+const STATE_LABEL: Record<DayState, string> = {
+  clean: 'limpio',
+  fail: 'hubo una caída',
+  partial: 'a medias',
+  empty: 'sin marcar',
+  future: 'por venir',
+  outside: '',
+  free: 'día libre',
+};
+
+/** 2.13: el ciclo en cuadritos numerados, una fila por semana (como en Val Q). */
+function CycleMap({ state, today, onOpenDay }: { state: AppState; today: ISODate; onOpenDay: (d: ISODate) => void }) {
+  const s = state.settings;
+  return (
+    <>
+      <div className="cyclemap" role="grid" aria-label="Días del ciclo por semana">
+        {cycleWeeks(s).map((w) => (
+          <div key={w.index} role="row" className="cm-row">
+            <span className="cm-wk" role="rowheader">
+              S{w.index}
+            </span>
+            {rangeDates(w.start, w.end).map((d) => {
+              const st = dayState(s, state.days, s.habits, d, today);
+              const n = dayNumber(s.startDate, d);
+              return (
+                <button
+                  key={d}
+                  type="button"
+                  role="gridcell"
+                  className={`cm-cell ${st} ${d === today ? 'today' : ''}`}
+                  disabled={st === 'future'}
+                  aria-label={`Día ${n}, ${formatLong(d)}: ${STATE_LABEL[st]}`}
+                  onClick={() => onOpenDay(d)}
+                >
+                  {st === 'free' ? '🌴' : n}
+                </button>
+              );
+            })}
+          </div>
+        ))}
+      </div>
+      <div className="legend-row" aria-hidden="true">
+        <span>
+          <i style={{ background: 'var(--accent)' }} />
+          Limpio
+        </span>
+        <span>
+          <i style={{ background: 'var(--fail)' }} />
+          Caída
+        </span>
+        <span>
+          <i style={{ background: 'var(--line)' }} />
+          Sin marcar
+        </span>
+        <span>🌴 Día libre</span>
+      </div>
     </>
   );
 }

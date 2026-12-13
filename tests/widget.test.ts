@@ -42,7 +42,7 @@ describe('widget v2 (discreto)', () => {
     const p = buildWidgetPayload(st, '2026-11-11');
     // Sin dinero: el widget ya no recibe Bs.
     // 2.10: tampoco se muestra lo «recuperado».
-    expect(p).toMatchObject({ savedBs: 0, horas: 0, nextStep: 4, nextKind: null, accent: 'verde' });
+    expect(p).toMatchObject({ savedBs: 0, horas: 0, nextStep: 3, nextKind: null, accent: 'verde' });
     expect(JSON.stringify(p)).not.toContain('privado');
   });
 });
@@ -52,7 +52,7 @@ describe('widget v3 (discreto): cambia de día solo', () => {
     const st = initialState({ startDate: START, habits: H, grand: { name: 'Premio privado', price: 100 } });
     for (const d of rangeDates('2026-11-09', '2026-11-11')) st.days[d] = { states: { a: 'ok', b: 'ok' }, triggers: {} };
     const p = buildWidgetPayload(st, '2026-11-11');
-    expect(p).toMatchObject({ start: START, streak: 3, todayWon: true, todayDone: true, step: 7, badges: 0 });
+    expect(p).toMatchObject({ start: START, streak: 3, todayWon: true, todayDone: true, step: 3, badges: 0 });
     expect(p.week).toEqual({ n: 1, start: START, len: 7, won: 3 });
     expect(p.ahead.map((f) => f.today)).toEqual(['2026-11-12', '2026-11-13']);
     // Mañana sin marcar todavía no cuenta; pasado mañana hay un día sin marcar, pero una caída suelta no rompe la racha.

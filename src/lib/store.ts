@@ -412,6 +412,20 @@ export const actions = {
     });
   },
 
+  /** 2.13: día libre (1 por semana del ciclo). Al quitarlo queda en false para que la sincronización no lo reviva. */
+  setFree(date: ISODate, on: boolean) {
+    update((st) => ({ ...st, days: { ...st.days, [date]: { ...dayOf(st, date), free: on, updatedAt: new Date().toISOString() } } }));
+  },
+
+  /** 2.13: «¿cómo vas?» en las horas de riesgo. «Me cuesta» guarda tu plan de una línea (si escribiste uno). */
+  riskCheck(date: ISODate, ok: boolean, plan?: string) {
+    update((st) => {
+      const p = plan?.trim().slice(0, 140);
+      const risk = { at: new Date().toISOString(), ok, ...(p ? { plan: p } : {}) };
+      return { ...st, days: { ...st.days, [date]: { ...dayOf(st, date), risk, updatedAt: new Date().toISOString() } } };
+    });
+  },
+
   /** SOS: lo pasaste (suma un antojo vencido) o caíste (sin culpa). Queda en el mapa de disparadores. */
   urgeDone(trigger?: string, ok = true) {
     update((st) => ({
